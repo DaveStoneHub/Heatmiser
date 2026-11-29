@@ -83,21 +83,37 @@ The repos now supports the following;
   - Will charge when USB power is available.
   - Connects through J3
 
-I haven't installed a rechargeable battery. If the mains power fails, there's little point keeping the ESP32 alive as it as the UFH system would have died. All settings are preserved.
+I haven't installed a rechargeable battery. If the mains power fails, there's little point keeping the ESP32 alive as the UFH system would have died also. All settings are preserved.
 
 # Wiring
 The board requires the following;
 - USB 5V
   - The 12v supply can not be used as the UH1 can not supply enough current (450ma) to power this board.
+  - Needs alternative solution
 - RS485 Bus - Y(ellow) and B(lue) wires.
 - Initial programming/burn on **UART1** USB Port (make sure the UART1/UART2 switch is set to **UART1**, mine came set to **UART2**)
 
 See this [diagram](https://files.waveshare.com/wiki/ESP32-S3-Touch-LCD-7/ESP32-S3-Touch-LCD-7-Sch.pdf) for connectors
 
 ## USB Power
-I wanted to be risk averse on this one and not re-use the existing 12V supply wires from the UH1 wiring unit. Given that the Heatmiser Touchpad only required 2 pairs (4 wires) at minimum (+, -, Y, B), but possibly has 3 pairs at most (+, -, Y, B, C, D), I chose to use the remaining spare pair to carry the USB 5V supply. This way there is no conflict or possibility of a) connecting the 12V to the ESP32, or b) connecting the USB 5V to the UH1 or Heatmiser Touchpad. In the cupboard with the UH1 I have a USB-C Power adapter, with a USB-C plug to two wires, joined/wired through to the spare pair of CAT5 wires. On the other end I use a similar connection from the spare CAT5 wires/pair to a USB-C plug exposed with two wires, so that I can plug the USB-C plug into the ESP32 display board on the **USB** port (not the **UART1** port). 
+I wanted to be risk averse on this one and not re-use the existing 12V supply wires from the UH1 wiring unit. Given that the Heatmiser Touchpad only required 2 pairs (4 wires) at minimum (+, -, Y, B), but possibly has 3 pairs at most (+, -, Y, B, C, D), I chose to use the remaining spare pair to carry the USB 5V supply. This way there is no conflict or possibility of a) connecting the 12V to the ESP32, or b) connecting the USB 5V to the UH1 or Heatmiser Touchpad. 
+### Experiment 1 (Fail)
+In the cupboard with the UH1 wiring centre, I installed a USB-C Power adapter, with a USB-C plug to two wires joined/wired through to the spare pair of CAT5 wires. On the other end I use a similar connection from the spare CAT5 wires/pair to a USB-C plug exposed with two wires, so that I can plug the USB-C plug into the ESP32 display board on the **USB** port (not the **UART1** port). 
 
 `USB-C power Adapter -> USB-C male plug with pair of wires -> CAT5 spare pair -> distance/length -> Pair of wires to USB-C plug -> ESP32 Display Board`
+
+The display board would not power up. Measured the voltage at source from the USB-C adapter only to find it was 2V. It seems that USB-C power adapters have handshake protocol before switching on the 5V level. So this was a non-starter.
+### Experiment 2 (Fail)
+This time, use a USB-A power adapter as there's no handshake. Measuring the voltage at source, 5v. The display board however attempts a boot and dies, ad infinitum. A quick google reveals:
+
+CAT5 uses thin 24 AWG copper conductors (~0.084 Ω per meter, or ~0.168 Ω per meter round-trip). At a 450mA (0.45A) load across just two wires:
+• 5m run: Drops to ~4.62V (borderline; may cause brownouts).
+• 10m run: Drops to ~4.24V (most 5V USB devices will fail or reboot).
+• 20m run: Drops to ~3.48V (will not power the device).
+
+The power loss (volts and milliamps) is significant enough to eliminate this as a solution.
+### Experiment 3 (Success)
+The solution was to send 12V (or 24V DC) from a standard wall power supply reduces the current on the thin Cat5 wires in half (or quarter), with a buck converter at the far end that regulates the output to a rock-solid 5V regardless of voltage drop along the cable. This works perfectly.
 
 ## RS485
 - Connect the **Y(ellow)** RS485 wire from the UH1 to the **A** pin of the RS485 (**J7**) connector. If you're using the Waveshare supplied header/plug and attached wires, it's the **Black** wire.
