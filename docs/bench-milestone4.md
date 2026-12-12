@@ -96,7 +96,7 @@ LongPathsEnabled /t REG_DWORD /d 1 /f`, then a new prompt) and keep the repo
 near the drive root, such as `C:\hm`.
 
 You should see `HMBRIDGE-BOOT`, the display coming up, Matter starting with
-`Matter is joining '<your network>'` (Matter now drives Wi-Fi and uses the
+`net: Wi-Fi: joining '<your network>'` (Matter now drives Wi-Fi and uses the
 network saved in milestone 3), the pairing codes, then `hm>`.
 
 Type `matter`. It should show the QR code and manual code, "Pairing window

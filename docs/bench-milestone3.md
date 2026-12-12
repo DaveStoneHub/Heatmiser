@@ -193,6 +193,23 @@ away. The timezone defaults to UK time; `tz` changes it.
 
 Wi-Fi set-up from the screen comes with Matter commissioning in milestone 4.
 
+The console says what Wi-Fi is doing with one `net:` line each time the
+state changes:
+
+| Line | Meaning |
+| --- | --- |
+| `Wi-Fi: no network saved. ...` | No credentials. Commission with a Matter controller, or `wifi join` |
+| `Wi-Fi: joining '<ssid>' ...` | A network is saved and the first scan or association is running |
+| `Wi-Fi: connected to '<ssid>', IP ..., RSSI ... dBm` | Joined and has an address |
+| `Wi-Fi: lost '<ssid>' (reason N: NAME); ...` | Was connected and dropped; the line ends with who reconnects (Matter, or the retry timer and its delay) |
+| `Wi-Fi: could not join '<ssid>' (reason N: NAME); ...` | A join attempt failed; it will be retried. `NO_AP_FOUND` means the network wasn't seen, `AUTH_FAIL` or `HANDSHAKE_TIMEOUT` usually a wrong password |
+
+At boot you may also see `W (...) wifi:Haven't to connect to a suitable AP
+now!`. That comes from ESP-IDF's Wi-Fi driver, not from the bridge, and only
+means the station isn't associated yet (Matter asks for the access point's
+details while the join is still running). It isn't a fault on its own: check
+the `net:` line for the actual state.
+
 ## 5. Reboot
 
 Press the reset button. The dashboard should come back with every zone and
