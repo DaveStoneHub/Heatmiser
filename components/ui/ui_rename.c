@@ -36,7 +36,7 @@ static void show_text(void)
 {
     lv_label_set_text(s_text, s_name);
     lv_label_set_text_fmt(s_count, "%u / %u", (unsigned)strlen(s_name), ZONE_NAME_MAX);
-    lv_obj_set_style_text_color(s_count, strlen(s_name) >= ZONE_NAME_MAX ? C_FAULT : C_COPPER, 0);
+    lv_obj_set_style_text_color(s_count, strlen(s_name) >= ZONE_NAME_MAX ? C_FAULT : C_ACCENT, 0);
     lv_obj_update_layout(s_text);
     lv_obj_align_to(s_cursor, s_text, LV_ALIGN_OUT_RIGHT_MID, 3, 0);
     if (!s_name[0]) {
@@ -205,17 +205,17 @@ static lv_obj_t *rename_create(void)
 
     lv_obj_t *field = ui_panel(body);
     lv_obj_set_size(field, LV_PCT(100), 72);
-    lv_obj_set_style_bg_color(field, C_HEAT_BG, 0);
-    lv_obj_set_style_border_color(field, C_HEAT_BORDER, 0);
+    lv_obj_set_style_bg_color(field, C_TINT_BG, 0);
+    lv_obj_set_style_border_color(field, C_TINT_BORDER, 0);
     lv_obj_set_style_pad_ver(field, 0, 0);
     lv_obj_set_style_pad_hor(field, 16, 0);
     s_text = ui_label(field, &hm_bc600_44, C_TEXT, "");
     lv_obj_align(s_text, LV_ALIGN_LEFT_MID, 0, 0);
     s_cursor = ui_box(field);
     lv_obj_set_size(s_cursor, 3, 40);
-    lv_obj_set_style_bg_color(s_cursor, C_COPPER, 0);
+    lv_obj_set_style_bg_color(s_cursor, C_ACCENT, 0);
     lv_obj_set_style_bg_opa(s_cursor, LV_OPA_COVER, 0);
-    s_count = ui_label(field, &hm_bc600_30, C_COPPER, "");
+    s_count = ui_label(field, &hm_bc600_30, C_ACCENT, "");
     lv_obj_align(s_count, LV_ALIGN_RIGHT_MID, 0, 0);
 
     s_hint = ui_label(body, F_BODY, C_MUTED, "");
@@ -236,9 +236,9 @@ static lv_obj_t *rename_create(void)
     lv_obj_set_style_text_font(s_keys, F_TITLE, LV_PART_ITEMS);
     lv_obj_set_style_text_color(s_keys, C_TEXT, LV_PART_ITEMS);
     lv_obj_set_style_bg_color(s_keys, C_PRESSED, LV_PART_ITEMS | LV_STATE_PRESSED);
-    lv_obj_set_style_bg_color(s_keys, C_HEAT_BG, LV_PART_ITEMS | LV_STATE_CHECKED);
-    lv_obj_set_style_border_color(s_keys, C_COPPER, LV_PART_ITEMS | LV_STATE_CHECKED);
-    lv_obj_set_style_text_color(s_keys, C_COPPER, LV_PART_ITEMS | LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(s_keys, C_TINT_BG, LV_PART_ITEMS | LV_STATE_CHECKED);
+    lv_obj_set_style_border_color(s_keys, C_ACCENT, LV_PART_ITEMS | LV_STATE_CHECKED);
+    lv_obj_set_style_text_color(s_keys, C_ACCENT, LV_PART_ITEMS | LV_STATE_CHECKED);
     lv_obj_add_event_cb(s_keys, key_event, LV_EVENT_VALUE_CHANGED, NULL);
 
     lv_obj_t *row = ui_row(body, 8);
@@ -255,7 +255,9 @@ static lv_obj_t *rename_create(void)
     lv_obj_set_width(s, 110);
     ui_btn_kind(s, UI_BTN_SOLID);
 
-    s_blink = lv_timer_create(blink, 530, NULL);
+    if (!s_blink) { /* built again for a new accent colour */
+        s_blink = lv_timer_create(blink, 530, NULL);
+    }
     set_map();
     return s_scr;
 }

@@ -130,7 +130,7 @@ static void zone_refresh(uint32_t dirty)
         lv_label_set_text(s_state, HM_ICON_POWER "  Switched off");
     } else if (heating) {
         lv_label_set_text(s_state, HM_ICON_FLAME "  Heating now");
-        sc = C_COPPER;
+        sc = C_ACCENT;
     } else if (mode == HM_MODE_FROST) {
         lv_label_set_text(s_state, HM_ICON_SNOW "  Frost protection");
     } else {
@@ -139,8 +139,8 @@ static void zone_refresh(uint32_t dirty)
     lv_obj_set_style_text_color(s_state, sc, 0);
 
     /* Dial */
-    lv_obj_set_style_bg_color(s_left, heating ? C_HEAT_BG : C_TILE, 0);
-    lv_obj_set_style_border_color(s_left, heating ? C_HEAT_BORDER : C_BORDER, 0);
+    lv_obj_set_style_bg_color(s_left, heating ? C_TINT_BG : C_TILE, 0);
+    lv_obj_set_style_border_color(s_left, heating ? C_TINT_BORDER : C_BORDER, 0);
     int dial;
     const bool frost = mode == HM_MODE_FROST;
     if (frost != s_dial_frost) {
@@ -167,7 +167,7 @@ static void zone_refresh(uint32_t dirty)
     }
     lv_obj_update_layout(s_set);
     lv_obj_align_to(s_set_deg, s_set, LV_ALIGN_OUT_RIGHT_TOP, 0, 8);
-    lv_color_t vc = dial_on ? C_COPPER : C_MUTED;
+    lv_color_t vc = dial_on ? C_ACCENT : C_MUTED;
     lv_obj_set_style_text_color(s_set, vc, 0);
     lv_obj_set_style_text_color(s_set_deg, vc, 0);
     lv_label_set_text(s_set_cap, frost ? ((v.pend.frost || pending) ? "FROST" ELLIPSIS : "FROST")
@@ -231,17 +231,17 @@ static void zone_refresh(uint32_t dirty)
             info_set(2, "Fault", buf, C_FAULT);
         } else if (v.holiday_h) {
             snprintf(buf, sizeof buf, "%u h left", v.holiday_h);
-            info_set(2, "Holiday", buf, C_COPPER);
+            info_set(2, "Holiday", buf, C_ACCENT);
         } else if (hold) {
             snprintf(buf, sizeof buf, "%u h %02u min left%s", hold / 60, hold % 60, v.pend.hold ? ELLIPSIS : "");
-            info_set(2, "Hold", buf, C_COPPER);
+            info_set(2, "Hold", buf, C_ACCENT);
         } else if (mode == HM_MODE_FROST) {
             snprintf(buf, sizeof buf, "%u" DEG "%s%s", zone_view_shown_frost(&v),
                      v.pend.frost ? ELLIPSIS : "", v.frost_enabled ? "" : ", protection off");
             info_set(2, "Frost", buf, C_TEXT);
         } else {
             snprintf(buf, sizeof buf, "%u" DEG "%s", zone_view_shown_frost(&v), v.pend.frost ? ELLIPSIS : "");
-            info_set(2, "Frost protection", buf, frost_edit ? C_COPPER : C_TEXT);
+            info_set(2, "Frost protection", buf, frost_edit ? C_ACCENT : C_TEXT);
         }
         info_set(3, offline ? "Last heard" : "Last update", "", C_TEXT);
     }
@@ -307,12 +307,12 @@ static lv_obj_t *zone_create(void)
     lv_obj_set_style_arc_width(s_arc, ARC_W, LV_PART_MAIN);
     lv_obj_set_style_arc_width(s_arc, ARC_W, LV_PART_INDICATOR);
     lv_obj_set_style_arc_color(s_arc, C_DIAL_TRACK, LV_PART_MAIN);
-    lv_obj_set_style_arc_color(s_arc, C_COPPER, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(s_arc, C_ACCENT, LV_PART_INDICATOR);
     lv_obj_set_style_arc_color(s_arc, C_MUTED, LV_PART_INDICATOR | LV_STATE_DISABLED);
     lv_obj_set_style_arc_rounded(s_arc, true, LV_PART_MAIN);
     lv_obj_set_style_arc_rounded(s_arc, true, LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(s_arc, C_TEXT, LV_PART_KNOB);
-    lv_obj_set_style_border_color(s_arc, C_COPPER, LV_PART_KNOB);
+    lv_obj_set_style_border_color(s_arc, C_ACCENT, LV_PART_KNOB);
     lv_obj_set_style_border_width(s_arc, 4, LV_PART_KNOB);
     lv_obj_set_style_pad_all(s_arc, 7, LV_PART_KNOB);
     lv_obj_set_style_shadow_width(s_arc, 0, LV_PART_KNOB);
@@ -322,9 +322,9 @@ static lv_obj_t *zone_create(void)
     lv_obj_add_event_cb(s_arc, arc_event, LV_EVENT_VALUE_CHANGED, NULL);
     s_set_cap = ui_label(s_arc, F_CAP, C_MUTED, "SET");
     lv_obj_align(s_set_cap, LV_ALIGN_CENTER, 0, -72);
-    s_set = ui_label(s_arc, &hm_bc600_112, C_COPPER, "");
+    s_set = ui_label(s_arc, &hm_bc600_112, C_ACCENT, "");
     lv_obj_align(s_set, LV_ALIGN_CENTER, -10, 0);
-    s_set_deg = ui_label(s_arc, &hm_bc500_58, C_COPPER, "");
+    s_set_deg = ui_label(s_arc, &hm_bc500_58, C_ACCENT, "");
     lv_obj_align_to(s_set_deg, s_set, LV_ALIGN_OUT_RIGHT_TOP, 0, 8);
     lv_obj_add_flag(s_set, LV_OBJ_FLAG_EVENT_BUBBLE);
     s_now = ui_label(s_arc, F_BODY, C_MUTED, "");
@@ -384,7 +384,7 @@ static lv_obj_t *zone_create(void)
             s_frost_row = r;
             lv_obj_set_ext_click_area(r, 14);
             lv_obj_add_event_cb(r, frost_row_event, LV_EVENT_CLICKED, NULL);
-            s_frost_go = ui_label(r, &hm_icon_18, C_COPPER, HM_ICON_NEXT);
+            s_frost_go = ui_label(r, &hm_icon_18, C_ACCENT, HM_ICON_NEXT);
             lv_obj_align(s_frost_go, LV_ALIGN_RIGHT_MID, 0, 0);
             lv_obj_align(s_info_val[i], LV_ALIGN_RIGHT_MID, -22, 0);
         }

@@ -1,4 +1,4 @@
-/* Shared between the UI's source files: the Copper look, shared widgets and
+/* Shared between the UI's source files: the look (colours and accent theme), shared widgets and
  * each screen's entry points. */
 #pragma once
 #include <stdbool.h>
@@ -68,8 +68,28 @@ LV_FONT_DECLARE(hm_bc600_150);  /* ON / OFF on the hot water screen */
 #define DEG               "\xC2\xB0"
 #define ELLIPSIS          "\xE2\x80\xA6"
 
-/* ---- Copper palette ------------------------------------------------------------- */
+/* ---- palette --------------------------------------------------------------------- */
 
+/* The accent theme: the colour that marks what is on, chosen or heating, and
+ * its dark tints, from the preset picked on the settings screen. */
+typedef struct {
+    const char *name;
+    uint32_t accent;
+    uint32_t on_accent;     /* text on a solid accent button */
+    uint32_t tint_bg;       /* background of a heating tile or chosen chip */
+    uint32_t tint_border;
+    uint32_t dial_track;    /* the unset part of the setpoint dial */
+} ui_accent_t;
+extern const ui_accent_t ui_accents[UI_ACCENT_COUNT];
+extern const ui_accent_t *ui_acc;
+
+#define C_ACCENT       lv_color_hex(ui_acc->accent)
+#define C_ON_ACCENT    lv_color_hex(ui_acc->on_accent)
+#define C_TINT_BG      lv_color_hex(ui_acc->tint_bg)
+#define C_TINT_BORDER  lv_color_hex(ui_acc->tint_border)
+#define C_DIAL_TRACK   lv_color_hex(ui_acc->dial_track)
+
+/* Neutrals and fault red stay the same with every accent. */
 #define C_GROUND       lv_color_hex(0x0E0E0F)
 #define C_TILE         lv_color_hex(0x1A1917)
 #define C_BORDER       lv_color_hex(0x2A2825)
@@ -77,11 +97,6 @@ LV_FONT_DECLARE(hm_bc600_150);  /* ON / OFF on the hot water screen */
 #define C_TRACK        lv_color_hex(0x262421)  /* empty part of a bar or strip */
 #define C_CELL         lv_color_hex(0x1F1D1B)
 #define C_LOG          lv_color_hex(0x141312)
-#define C_HEAT_BG      lv_color_hex(0x2B1E14)
-#define C_HEAT_BORDER  lv_color_hex(0x6B4524)
-#define C_DIAL_TRACK   lv_color_hex(0x3A2D24)
-#define C_COPPER       lv_color_hex(0xE0975A)
-#define C_ON_COPPER    lv_color_hex(0x1A1208)  /* text on a copper button */
 #define C_TEXT         lv_color_hex(0xF2EDE8)
 #define C_MUTED        lv_color_hex(0xADA49B)
 #define C_FAULT        lv_color_hex(0xFF8C7A)
@@ -128,8 +143,8 @@ void ui_marquee_text(lv_obj_t *l, const char *text);
 
 typedef enum {
     UI_BTN_PLAIN = 0,
-    UI_BTN_SOLID,      /* copper, for the chosen option or the main action */
-    UI_BTN_TINT,       /* copper outline on the heat tint, for a chosen chip */
+    UI_BTN_SOLID,      /* accent, for the chosen option or the main action */
+    UI_BTN_TINT,       /* accent outline on the accent tint, for a chosen chip */
     UI_BTN_DANGER,
 } ui_btn_kind_t;
 lv_obj_t *ui_btn(lv_obj_t *parent, const char *text, lv_event_cb_t cb, void *user);

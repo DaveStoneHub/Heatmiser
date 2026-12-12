@@ -188,7 +188,7 @@ static void field_event(lv_event_t *e)
     lv_obj_t *box = ui_popup(title, 560, 330, true);
     lv_obj_t *mid = ui_box(box);
     lv_obj_set_size(mid, LV_PCT(100), 150);
-    s_ed.value = ui_label(mid, &hm_bc600_112, C_COPPER, "");
+    s_ed.value = ui_label(mid, &hm_bc600_112, C_ACCENT, "");
     lv_obj_center(s_ed.value);
     if (temp) {
         lv_obj_align(ed_btn(mid, HM_ICON_MINUS, -1), LV_ALIGN_LEFT_MID, 0, 0);
@@ -320,7 +320,7 @@ static void profile_show(const zone_view_t *v)
             lv_obj_remove_flag(s_bar[i], LV_OBJ_FLAG_HIDDEN);
             lv_obj_set_pos(s_bar[i], a * PROFILE_W / 1440, 12);
             lv_obj_set_size(s_bar[i], (b - a) * PROFILE_W / 1440 - 2, BARS_H - 24);
-            lv_obj_set_style_bg_color(s_bar[i], C_COPPER, 0);
+            lv_obj_set_style_bg_color(s_bar[i], C_ACCENT, 0);
         }
         return;
     }
@@ -346,7 +346,7 @@ static void profile_show(const zone_view_t *v)
         lv_obj_remove_flag(s_bar[k], LV_OBJ_FLAG_HIDDEN);
         lv_obj_set_pos(s_bar[k], a * PROFILE_W / 1440, BARS_H - h);
         lv_obj_set_size(s_bar[k], (b - a) * PROFILE_W / 1440 - 2, h);
-        lv_obj_set_style_bg_color(s_bar[k], t >= 19 ? C_COPPER : C_HEAT_BORDER, 0);
+        lv_obj_set_style_bg_color(s_bar[k], t >= 19 ? C_ACCENT : C_TINT_BORDER, 0);
     }
 }
 
@@ -393,7 +393,7 @@ static void sched_refresh(uint32_t dirty)
         lv_label_set_text(ui_btn_label(s_copy), HM_ICON_COPY "  Copy to every day");
     }
     lv_label_set_text(s_prof_note, !v.have ? "Waiting for the stat" : !days ? "Programme not read yet"
-                                   : s_hw ? "Copper is on" : "Taller bars are warmer");
+                                   : s_hw ? "Highlighted is on" : "Taller bars are warmer");
     lv_obj_update_layout(s_prof_cap);
     lv_obj_align_to(s_prof_note, s_prof_cap, LV_ALIGN_OUT_RIGHT_MID, 16, 0);
     ui_enable(s_copy, live);
@@ -416,6 +416,7 @@ void sched_open(uint8_t addr, bool hot_water)
 
 static lv_obj_t *sched_create(void)
 {
+    s_days_built = 0; /* no tabs yet, also when built again */
     s_scr = ui_screen_new();
     ui_hdr_t h = ui_header(s_scr, "", back_event);
     s_title = h.title;

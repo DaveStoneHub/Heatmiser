@@ -89,6 +89,7 @@ void app_main(void)
     err = board_display_init(&disp, NULL);
     if (err == ESP_OK && lvgl_port_lock(0)) {
         ui_set_blank_timeout(display_saved_blank_timeout());
+        ui_set_accent(display_saved_accent());
         ui_init();
         lvgl_port_unlock();
         vTaskDelay(pdMS_TO_TICKS(150)); /* first frame drawn before the light comes on */

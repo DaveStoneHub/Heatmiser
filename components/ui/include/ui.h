@@ -1,5 +1,5 @@
 /*
- * The touchscreen in the Copper design: dashboard of zone tiles, zone detail,
+ * The touchscreen: dashboard of zone tiles, zone detail,
  * schedule, hot water, rename, settings, zones and scan, bus diagnostics and
  * system. Pure LVGL 9 on top of zone_store.h, so the same code runs on the
  * board and in the desktop preview (tools/ui_preview).
@@ -24,6 +24,14 @@ void ui_init(void);
  * The touch that wakes it is not passed on. */
 void ui_set_blank_timeout(uint32_t seconds);
 uint32_t ui_blank_timeout(void);
+
+/* The accent colour: one of UI_ACCENT_COUNT presets, 0 (Copper) the default.
+ * Set it before ui_init; set later, every screen is rebuilt in the new
+ * colour. Out of range picks Copper. */
+#define UI_ACCENT_COUNT 7
+void ui_set_accent(int i);
+int ui_accent(void);
+const char *ui_accent_name(int i);
 
 /* Show a short message at the bottom of the screen. */
 void ui_toast(const char *msg);
@@ -73,6 +81,8 @@ void ui_platform_sys_info(ui_sys_info_t *out);
 void ui_platform_backlight(bool on);
 /* Screen timeout chosen on the settings screen: save it. */
 void ui_platform_save_blank_timeout(uint32_t seconds);
+/* Accent colour chosen on the settings screen: save it. */
+void ui_platform_save_accent(int i);
 
 /* Timezones offered on the settings screen. */
 typedef struct {

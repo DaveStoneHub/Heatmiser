@@ -28,7 +28,11 @@ jobs:
           cmake -S tools/ui_preview -B build-preview
           cmake --build build-preview -j
       - name: Render every screen
-        run: mkdir -p ui-shots && ./build-preview/ui_preview ui-shots
+        run: |
+          mkdir -p ui-shots && ./build-preview/ui_preview ui-shots
+          for a in Amber Teal Blue Green Violet Rose; do
+            mkdir -p ui-shots/accent-$a && ./build-preview/ui_preview ui-shots/accent-$a $a
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: ui-screenshots

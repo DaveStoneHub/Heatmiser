@@ -116,7 +116,7 @@ static void system_tick(void)
     fw_text(buf, sizeof buf, &o);
     lv_label_set_text(s_val[I_FW], buf);
     lv_obj_set_style_text_color(s_val[I_FW], o.state == UI_OTA_FAILED ? C_FAULT
-                                : o.state == UI_OTA_AVAILABLE ? C_COPPER : C_TEXT, 0);
+                                : o.state == UI_OTA_AVAILABLE ? C_ACCENT : C_TEXT, 0);
     const bool busy = o.state == UI_OTA_CHECKING || o.state == UI_OTA_DOWNLOADING || o.state == UI_OTA_RESTARTING;
     ui_enable(s_check, !busy);
     ui_enable(s_install, o.state == UI_OTA_AVAILABLE);

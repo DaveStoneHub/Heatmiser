@@ -1,6 +1,6 @@
 /* Settings: six setting tiles (timezone, units, poll interval, master
- * address, display timeout, PIN), the other screens, and actions for every
- * zone (sync clocks, holiday, factory reset). */
+ * address, display timeout, PIN), the other screens, actions for every zone
+ * (sync clocks, holiday, factory reset) and the accent colour. */
 #include <stdio.h>
 #include <string.h>
 
@@ -166,7 +166,7 @@ static void tile_event(lv_event_t *e)
 static void tile(lv_obj_t *grid, int id, const char *icon, const char *name)
 {
     lv_obj_t *t = ui_panel(grid);
-    lv_obj_set_size(t, (SCR_W - 2 * PAD - 2 * GAP) / 3, 76);
+    lv_obj_set_size(t, (SCR_W - 2 * PAD - 2 * GAP) / 3, 74);
     lv_obj_set_style_pad_hor(t, 14, 0);
     lv_obj_set_style_pad_ver(t, 0, 0);
     lv_obj_add_flag(t, LV_OBJ_FLAG_CLICKABLE);
@@ -271,6 +271,39 @@ static lv_obj_t *wide_btn(lv_obj_t *row, const char *text, lv_event_cb_t cb, voi
     return b;
 }
 
+/* ---- accent colour: a swatch for each preset, the current one ticked --------------------- */
+
+static void apply_accent(void *i)
+{
+    ui_set_accent((int)(intptr_t)i);
+    ui_platform_save_accent((int)(intptr_t)i);
+}
+
+static void swatch_event(lv_event_t *e)
+{
+    /* Rebuilding deletes this button, so not from inside its own event. */
+    lv_async_call(apply_accent, lv_event_get_user_data(e));
+}
+
+static void accent_row(lv_obj_t *body)
+{
+    lv_obj_t *row = ui_row(body, GAP);
+    lv_obj_t *cap = ui_caption(row, "ACCENT COLOUR");
+    lv_obj_set_flex_grow(cap, 1);
+    for (int i = 0; i < UI_ACCENT_COUNT; i++) {
+        const bool cur = i == ui_accent();
+        lv_obj_t *b = ui_btn(row, cur ? HM_ICON_CHECK : "", swatch_event, (void *)(intptr_t)i);
+        lv_obj_set_size(b, 64, 44);
+        lv_obj_set_style_pad_hor(b, 0, 0);
+        lv_obj_set_style_text_font(ui_btn_label(b), &hm_icon_22, 0);
+        lv_obj_set_style_bg_color(b, lv_color_hex(ui_accents[i].accent), 0);
+        lv_obj_set_style_bg_color(b, lv_color_hex(ui_accents[i].tint_border), LV_STATE_PRESSED);
+        lv_obj_set_style_text_color(b, lv_color_hex(ui_accents[i].on_accent), 0);
+        lv_obj_set_style_border_color(b, cur ? C_TEXT : lv_color_hex(ui_accents[i].accent), 0);
+        lv_obj_set_style_border_width(b, cur ? 2 : 1, 0);
+    }
+}
+
 static void settings_refresh(uint32_t dirty)
 {
     (void)dirty;
@@ -314,6 +347,8 @@ static lv_obj_t *settings_create(void)
     wide_btn(r2, HM_ICON_CLOCK "  Sync clocks now", sync_event, NULL);
     wide_btn(r2, HM_ICON_PALM "  Holiday, all zones", holiday_event, NULL);
     ui_btn_kind(wide_btn(r2, HM_ICON_RESET "  Factory reset", reset_event, NULL), UI_BTN_DANGER);
+
+    accent_row(body);
     return s_scr;
 }
 

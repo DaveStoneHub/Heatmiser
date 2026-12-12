@@ -1,8 +1,10 @@
 /* Render each screen of the UI to a PNG, driving it with simulated touches.
- * Usage: ui_preview <out-dir> */
+ * Usage: ui_preview <out-dir> [accent]
+ * The accent is a preset name (Copper, Amber, Teal, ...), Copper if left out. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "fake.h"
 #include "lvgl.h"
@@ -38,6 +40,7 @@ void ui_platform_sys_info(ui_sys_info_t *o)
 }
 void ui_platform_backlight(bool on) { (void)on; }
 void ui_platform_save_blank_timeout(uint32_t s) { (void)s; }
+void ui_platform_save_accent(int i) { (void)i; }
 static const char *s_tz = "GMT0BST,M3.5.0/1,M10.5.0";
 const char *ui_platform_tz(void) { return s_tz; }
 void ui_platform_set_tz(const char *posix) { s_tz = posix; }
@@ -153,6 +156,20 @@ int main(int argc, char **argv)
     if (argc > 1) {
         s_out = argv[1];
     }
+    int accent = 0;
+    if (argc > 2) {
+        while (ui_accent_name(accent) && strcasecmp(ui_accent_name(accent), argv[2])) {
+            accent++;
+        }
+        if (!ui_accent_name(accent)) {
+            fprintf(stderr, "unknown accent '%s'; one of:", argv[2]);
+            for (int i = 0; ui_accent_name(i); i++) {
+                fprintf(stderr, " %s", ui_accent_name(i));
+            }
+            fprintf(stderr, "\n");
+            return 1;
+        }
+    }
     setenv("TZ", "GMT0BST,M3.5.0/1,M10.5.0", 1);
     lv_init();
     lv_tick_set_cb(tick_cb);
@@ -165,6 +182,7 @@ int main(int argc, char **argv)
     lv_indev_set_read_cb(in, touch_cb);
 
     fake_clear();
+    ui_set_accent(accent);
     ui_init();
     shot("01-dashboard-empty");
 
@@ -238,6 +256,12 @@ int main(int argc, char **argv)
     shot("18-settings");
     tap(140, 110);                 /* Timezone */
     shot("19-settings-timezone");
+    ui_show_settings();
+    tap(312 + ((accent + 1) % UI_ACCENT_COUNT) * 74, 444);   /* the next accent swatch */
+    shot("19b-settings-accent");
+    ui_show_zone(1);
+    shot("19c-zone-new-accent");
+    ui_set_accent(accent);
     ui_show_settings();
 
     ui_show_zones();

@@ -102,9 +102,9 @@ static void show_table(void)
         }
         const bool off = v.link == HM_LINK_OFFLINE;
         for (int c = 0; c < N_COLS; c++) {
-            lv_color_t col = off ? C_FAULT : c == 0 ? C_COPPER : C_TEXT;
+            lv_color_t col = off ? C_FAULT : c == 0 ? C_ACCENT : C_TEXT;
             if (!off && ((c == 3 && d.timeouts) || (c == 4 && d.crc + d.bad))) {
-                col = C_COPPER;
+                col = C_ACCENT;
             }
             lv_obj_set_style_text_color(s_cells[i][c], col, 0);
         }
@@ -158,7 +158,7 @@ static void show_frames(void)
         }
         lv_label_set_text(l, buf);
         const bool bad = !x->tx && x->rx != ZONE_RX_OK;
-        lv_obj_set_style_text_color(l, bad ? C_FAULT : x->tx ? C_COPPER : C_TEXT, 0);
+        lv_obj_set_style_text_color(l, bad ? C_FAULT : x->tx ? C_ACCENT : C_TEXT, 0);
     }
 }
 
@@ -222,6 +222,7 @@ static void diag_tick(void)
 
 static lv_obj_t *diag_create(void)
 {
+    s_built = 0; /* no rows yet, also when built again */
     s_scr = ui_screen_new();
     ui_hdr_t h = ui_header(s_scr, "Bus diagnostics", back_event);
     s_hdr_note = ui_label(h.right, F_LABEL, C_MUTED, "");

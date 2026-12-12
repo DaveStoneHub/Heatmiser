@@ -62,6 +62,27 @@ uint32_t display_saved_blank_timeout(void)
     return s;
 }
 
+void ui_platform_save_accent(int i)
+{
+    nvs_handle_t h;
+    if (nvs_open("ui", NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_u8(h, "accent", (uint8_t)i);
+        nvs_commit(h);
+        nvs_close(h);
+    }
+}
+
+int display_saved_accent(void)
+{
+    uint8_t i = 0; /* Copper, also after a factory reset erases NVS */
+    nvs_handle_t h;
+    if (nvs_open("ui", NVS_READONLY, &h) == ESP_OK) {
+        nvs_get_u8(h, "accent", &i);
+        nvs_close(h);
+    }
+    return i; /* ui_set_accent takes an unknown one as Copper */
+}
+
 const char *ui_platform_tz(void)
 {
     return net_tz();

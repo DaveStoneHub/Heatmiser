@@ -72,8 +72,11 @@ one, so layout changes can be checked without the board:
 ```
 cmake -S tools/ui_preview -B build-preview
 cmake --build build-preview
-./build-preview/ui_preview <out-dir>
+./build-preview/ui_preview <out-dir> [accent]
 ```
+
+The accent is one of the colour presets on the settings screen (Copper,
+Amber, Teal, Blue, Green, Violet, Rose); Copper if left out.
 
 It fetches LVGL 9.4.0 from GitHub (or pass `-DLVGL_DIR=` a local checkout).
 
