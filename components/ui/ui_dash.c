@@ -92,7 +92,7 @@ void ui_quick_adjust(uint8_t addr, bool frost, bool with_open)
     lv_obj_set_size(plus, 88, TOUCH_MIN);
     lv_obj_set_style_text_font(ui_btn_label(plus), &hm_icon_28, 0);
     lv_obj_align(plus, LV_ALIGN_RIGHT_MID, 0, 0);
-    s_quick.value = ui_label(row, &hm_bc600_112, C_COPPER, "");
+    s_quick.value = ui_label(row, &hm_bc600_112, C_ACCENT, "");
     lv_obj_align(s_quick.value, LV_ALIGN_CENTER, 0, 4);
     if (with_open) {
         lv_obj_t *open = ui_btn(box, "Open zone  " HM_ICON_NEXT, quick_open_zone, NULL);
@@ -176,7 +176,7 @@ static void tile_look(tile_t *t, look_t k)
 {
     lv_color_t bg = C_TILE, border = C_BORDER;
     switch (k) {
-    case LOOK_HEAT:    bg = C_HEAT_BG; border = C_HEAT_BORDER; break;
+    case LOOK_HEAT:    bg = C_TINT_BG; border = C_TINT_BORDER; break;
     case LOOK_OFFLINE: bg = C_OFFLINE_BG; break;
     case LOOK_FAULT:   bg = C_FAULT_BG; border = C_FAULT; break;
     default: break;
@@ -227,9 +227,9 @@ static void tile_show_hw(tile_t *t, const zone_view_t *v)
     ui_marquee_text(t->name, "Hot water");
     tile_look(t, offline ? LOOK_OFFLINE : on ? LOOK_HEAT : LOOK_PLAIN);
     lv_label_set_text(t->icons, offline ? HM_ICON_WIFI_OFF : HM_ICON_DROP);
-    lv_obj_set_style_text_color(t->icons, on ? C_COPPER : C_MUTED, 0);
+    lv_obj_set_style_text_color(t->icons, on ? C_ACCENT : C_MUTED, 0);
     set_temp_text(t, !v->have || offline ? "--" : on ? "On" : "Off", false,
-                  on ? C_COPPER : offline ? C_MUTED : C_TEXT);
+                  on ? C_ACCENT : offline ? C_MUTED : C_TEXT);
     lv_label_set_text(t->sub, offline ? "Offline" : !v->have ? "Connecting" ELLIPSIS : hw_mode_str(v, buf, sizeof buf));
 }
 
@@ -281,14 +281,14 @@ static void tile_show(tile_t *t, const zone_view_t *v)
         strcat(icons, HM_ICON_POWER);
     }
     lv_label_set_text(t->icons, icons);
-    lv_obj_set_style_text_color(t->icons, heating ? C_COPPER : C_MUTED, 0);
+    lv_obj_set_style_text_color(t->icons, heating ? C_ACCENT : C_MUTED, 0);
 
     if (v->have && v->room_t10 != ZONE_T_ABSENT) {
         /* Whole degrees here, rounded half away from zero; the zone screen
          * shows the tenth. */
         const int t10 = v->room_t10;
         snprintf(buf, sizeof buf, "%d", (t10 >= 0 ? t10 + 5 : t10 - 5) / 10);
-        set_temp_text(t, buf, true, heating ? C_COPPER : C_TEXT);
+        set_temp_text(t, buf, true, heating ? C_ACCENT : C_TEXT);
     } else {
         set_temp_text(t, "--", false, C_MUTED);
     }

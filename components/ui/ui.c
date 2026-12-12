@@ -16,6 +16,32 @@ static lv_obj_t *s_scr[UI_SCREEN_COUNT];
 static ui_screen_t s_screen = UI_SCREEN_DASH;
 uint8_t ui_cur_addr;
 
+/* ---- accent colours ------------------------------------------------------------
+ * Each preset's tints are the accent over the ground at about 13% (tint_bg),
+ * 43% (tint_border) and 19% (dial_track), and on_accent is the accent at 9%
+ * over black: dark text on a solid button reads at 7:1 or better, accent text
+ * on its tint at 6:1 or better. None is near fault red. */
+const ui_accent_t ui_accents[UI_ACCENT_COUNT] = {
+    { "Copper", 0xE0975A, 0x1A1208, 0x2B1E14, 0x6B4524, 0x3A2D24 },
+    { "Amber",  0xE6B04A, 0x151007, 0x2A2317, 0x6B5428, 0x372D1A },
+    { "Teal",   0x4FC2B2, 0x071110, 0x162524, 0x2A5B55, 0x1A302E },
+    { "Blue",   0x6EA8F2, 0x0A0F16, 0x1A222D, 0x375071, 0x202B3A },
+    { "Green",  0x8DC66B, 0x0D120A, 0x1F261B, 0x455D37, 0x263120 },
+    { "Violet", 0xAA8CEE, 0x0F0D15, 0x221E2C, 0x51446F, 0x2C2639 },
+    { "Rose",   0xE68BC0, 0x150D11, 0x2A1E26, 0x6B445B, 0x372631 },
+};
+const ui_accent_t *ui_acc = &ui_accents[0];
+
+int ui_accent(void)
+{
+    return (int)(ui_acc - ui_accents);
+}
+
+const char *ui_accent_name(int i)
+{
+    return i >= 0 && i < UI_ACCENT_COUNT ? ui_accents[i].name : NULL;
+}
+
 /* ---- formatting ------------------------------------------------------------- */
 
 void ui_fmt_temp(char *buf, size_t cap, int16_t t10)
@@ -205,8 +231,8 @@ void ui_btn_kind(lv_obj_t *b, ui_btn_kind_t k)
 {
     lv_color_t bg = C_TILE, border = C_BORDER, text = C_TEXT;
     switch (k) {
-    case UI_BTN_SOLID:  bg = C_COPPER; border = C_COPPER; text = C_ON_COPPER; break;
-    case UI_BTN_TINT:   bg = C_HEAT_BG; border = C_COPPER; text = C_COPPER; break;
+    case UI_BTN_SOLID:  bg = C_ACCENT; border = C_ACCENT; text = C_ON_ACCENT; break;
+    case UI_BTN_TINT:   bg = C_TINT_BG; border = C_ACCENT; text = C_ACCENT; break;
     case UI_BTN_DANGER: bg = C_FAULT_BG; border = C_FAULT; text = C_FAULT; break;
     default: break;
     }
@@ -348,7 +374,6 @@ void ui_toast(const char *msg)
         s_toast = lv_label_create(lv_layer_top());
         lv_obj_set_style_bg_color(s_toast, C_TILE, 0);
         lv_obj_set_style_bg_opa(s_toast, LV_OPA_COVER, 0);
-        lv_obj_set_style_border_color(s_toast, C_COPPER, 0);
         lv_obj_set_style_border_width(s_toast, 1, 0);
         lv_obj_set_style_radius(s_toast, RADIUS, 0);
         lv_obj_set_style_pad_hor(s_toast, 20, 0);
@@ -360,6 +385,7 @@ void ui_toast(const char *msg)
         s_toast_timer = lv_timer_create(toast_hide, 4500, NULL);
     }
     lv_label_set_text(s_toast, msg);
+    lv_obj_set_style_border_color(s_toast, C_ACCENT, 0);
     lv_obj_remove_flag(s_toast, LV_OBJ_FLAG_HIDDEN);
     lv_obj_align(s_toast, LV_ALIGN_BOTTOM_MID, 0, -16);
     lv_obj_move_foreground(s_toast);
@@ -806,11 +832,42 @@ static void second_timer(lv_timer_t *t)
     blank_check();
 }
 
-void ui_init(void)
+static void set_theme(void)
 {
     lv_display_t *d = lv_display_get_default();
-    lv_theme_t *th = lv_theme_default_init(d, C_COPPER, C_MUTED, true, F_LABEL);
-    lv_display_set_theme(d, th);
+    lv_display_set_theme(d, lv_theme_default_init(d, C_ACCENT, C_MUTED, true, F_LABEL));
+}
+
+void ui_set_accent(int i)
+{
+    const ui_accent_t *a = &ui_accents[i >= 0 && i < UI_ACCENT_COUNT ? i : 0];
+    if (a == ui_acc) {
+        return;
+    }
+    ui_acc = a;
+    if (!s_scr[0]) {
+        return; /* before ui_init */
+    }
+    /* Colours are set when a screen is built, so build them all again. The
+     * showing one is swapped last, so at most one extra screen is alive. */
+    ui_dial_flush();
+    ui_popup_close();
+    set_theme();
+    for (int k = 0; k < UI_SCREEN_COUNT; k++) {
+        if (k != (int)s_screen) {
+            lv_obj_delete(s_scr[k]);
+            s_scr[k] = s_ops[k]->create();
+        }
+    }
+    lv_obj_t *old = s_scr[s_screen];
+    s_scr[s_screen] = s_ops[s_screen]->create();
+    show(s_screen);
+    lv_obj_delete(old);
+}
+
+void ui_init(void)
+{
+    set_theme();
     for (int i = 0; i < UI_SCREEN_COUNT; i++) {
         s_scr[i] = s_ops[i]->create();
     }

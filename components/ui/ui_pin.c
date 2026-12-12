@@ -80,8 +80,8 @@ void ui_pin_ask(const char *title, const char *hint, void (*done)(const char *pi
         lv_obj_set_size(d, 20, 20);
         lv_obj_set_style_radius(d, LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_border_width(d, 2, 0);
-        lv_obj_set_style_border_color(d, C_COPPER, 0);
-        lv_obj_set_style_bg_color(d, C_COPPER, 0);
+        lv_obj_set_style_border_color(d, C_ACCENT, 0);
+        lv_obj_set_style_bg_color(d, C_ACCENT, 0);
         s_pad.dot[i] = d;
     }
     dots_show();

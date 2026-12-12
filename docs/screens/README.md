@@ -1,6 +1,6 @@
 # Touchscreen screens
 
-Every screen of the Copper UI as the firmware draws it, at the panel's native
+Every screen of the UI as the firmware draws it, in the default Copper accent, at the panel's native
 800x480. They are rendered on the host by the desktop preview in
 `tools/ui_preview`, which runs the real `ui` component against fake data, so
 they match the code rather than a mock-up. The clock in each shot is the time
@@ -13,6 +13,9 @@ cmake -S tools/ui_preview -B build-preview
 cmake --build build-preview -j
 ./build-preview/ui_preview docs/screens
 ```
+
+Add a preset name (`Amber`, `Teal`, `Blue`, `Green`, `Violet`, `Rose`) to render
+every screen in that accent colour instead.
 
 CI renders the same set on every push (the "UI preview screenshots" job, artifact `ui-screenshots`).
 
@@ -39,6 +42,8 @@ CI renders the same set on every push (the "UI preview screenshots" job, artifac
 | 17-rename | ![17-rename](17-rename.png) |
 | 18-settings | ![18-settings](18-settings.png) |
 | 19-settings-timezone | ![19-settings-timezone](19-settings-timezone.png) |
+| 19b-settings-accent | ![19b-settings-accent](19b-settings-accent.png) |
+| 19c-zone-new-accent | ![19c-zone-new-accent](19c-zone-new-accent.png) |
 | 20-zones-scanning | ![20-zones-scanning](20-zones-scanning.png) |
 | 21-zones | ![21-zones](21-zones.png) |
 | 22-bus-diagnostics | ![22-bus-diagnostics](22-bus-diagnostics.png) |

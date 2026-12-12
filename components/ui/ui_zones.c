@@ -72,11 +72,11 @@ static void row_build(row_t *r, uint8_t addr)
     lv_obj_t *badge = ui_box(o);
     lv_obj_set_size(badge, 40, 40);
     lv_obj_set_style_radius(badge, RADIUS, 0);
-    lv_obj_set_style_bg_color(badge, C_HEAT_BG, 0);
+    lv_obj_set_style_bg_color(badge, C_TINT_BG, 0);
     lv_obj_set_style_bg_opa(badge, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_color(badge, C_HEAT_BORDER, 0);
+    lv_obj_set_style_border_color(badge, C_TINT_BORDER, 0);
     lv_obj_set_style_border_width(badge, 1, 0);
-    lv_obj_t *n = ui_label(badge, &hm_bc600_30, C_COPPER, "");
+    lv_obj_t *n = ui_label(badge, &hm_bc600_30, C_ACCENT, "");
     lv_label_set_text_fmt(n, "%u", addr);
     lv_obj_center(n);
 
@@ -191,13 +191,13 @@ static void show_scan(void)
         if (in_list) {
             zone_view_t v;
             bool off = ui_zone(a, &v) && v.link == HM_LINK_OFFLINE;
-            bg = off ? C_FAULT_BG : C_COPPER;
-            fg = off ? C_FAULT : C_ON_COPPER;
-            border = off ? C_FAULT : C_COPPER;
+            bg = off ? C_FAULT_BG : C_ACCENT;
+            fg = off ? C_FAULT : C_ON_ACCENT;
+            border = off ? C_FAULT : C_ACCENT;
         } else if (current) {
-            bg = C_HEAT_BG;
-            fg = C_COPPER;
-            border = C_COPPER;
+            bg = C_TINT_BG;
+            fg = C_ACCENT;
+            border = C_ACCENT;
         } else if (sc.running && a < done + 1) {
             bg = C_CELL;
         }
@@ -255,7 +255,7 @@ static lv_obj_t *zones_create(void)
     lv_bar_set_range(s_bar, 0, 64);
     lv_obj_set_style_bg_color(s_bar, C_TRACK, 0);
     lv_obj_set_style_bg_opa(s_bar, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(s_bar, C_COPPER, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(s_bar, C_ACCENT, LV_PART_INDICATOR);
     lv_obj_set_style_radius(s_bar, 3, 0);
     lv_obj_set_style_radius(s_bar, 3, LV_PART_INDICATOR);
 

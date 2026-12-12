@@ -100,14 +100,14 @@ static void hw_refresh(uint32_t dirty)
     const bool live = v.have && !offline;
     const bool on = live && v.hw_on;
 
-    lv_obj_set_style_bg_color(s_left, on ? C_HEAT_BG : C_TILE, 0);
-    lv_obj_set_style_border_color(s_left, on ? C_HEAT_BORDER : C_BORDER, 0);
+    lv_obj_set_style_bg_color(s_left, on ? C_TINT_BG : C_TILE, 0);
+    lv_obj_set_style_border_color(s_left, on ? C_TINT_BORDER : C_BORDER, 0);
     char line[ZONE_NAME_MAX + 8];
     snprintf(line, sizeof line, HM_ICON_DROP "  %s", v.cfg.name);
     ui_marquee_text(s_icon_line, line);
-    lv_obj_set_style_text_color(s_icon_line, on ? C_COPPER : C_MUTED, 0);
+    lv_obj_set_style_text_color(s_icon_line, on ? C_ACCENT : C_MUTED, 0);
     lv_label_set_text(s_big, !live ? "--" : on ? "ON" : "OFF");
-    lv_obj_set_style_text_color(s_big, on ? C_COPPER : live ? C_TEXT : C_MUTED, 0);
+    lv_obj_set_style_text_color(s_big, on ? C_ACCENT : live ? C_TEXT : C_MUTED, 0);
 
     const char *mode = "Following timer";
     switch (v.hw_mode) {
@@ -150,10 +150,10 @@ static void hw_refresh(uint32_t dirty)
 
     if (v.hw_mode == ZONE_HW_BOOST && !v.boost_left_min) {
         lv_label_set_text(s_boost_state, "Boost, waiting for the clock");
-        lv_obj_set_style_text_color(s_boost_state, C_COPPER, 0);
+        lv_obj_set_style_text_color(s_boost_state, C_ACCENT, 0);
     } else if (v.hw_mode == ZONE_HW_BOOST) {
         lv_label_set_text_fmt(s_boost_state, "Boost, %u min left", v.boost_left_min);
-        lv_obj_set_style_text_color(s_boost_state, C_COPPER, 0);
+        lv_obj_set_style_text_color(s_boost_state, C_ACCENT, 0);
     } else {
         lv_label_set_text(s_boost_state, "Boost off");
         lv_obj_set_style_text_color(s_boost_state, C_MUTED, 0);
@@ -261,7 +261,7 @@ static lv_obj_t *hw_create(void)
     lv_obj_set_style_radius(track, 4, 0);
     for (int i = 0; i < 4; i++) {
         s_seg[i] = ui_box(s_strip);
-        lv_obj_set_style_bg_color(s_seg[i], C_COPPER, 0);
+        lv_obj_set_style_bg_color(s_seg[i], C_ACCENT, 0);
         lv_obj_set_style_bg_opa(s_seg[i], LV_OPA_COVER, 0);
         lv_obj_set_style_radius(s_seg[i], 4, 0);
     }

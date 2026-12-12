@@ -100,7 +100,7 @@ static void matter_tick(void)
     } else {
         lv_label_set_text(s_state, mi.fabric_count ? "Paired" : "Not paired");
     }
-    lv_obj_set_style_text_color(s_state, mi.window_open ? C_COPPER : C_MUTED, 0);
+    lv_obj_set_style_text_color(s_state, mi.window_open ? C_ACCENT : C_MUTED, 0);
     lv_label_set_text_fmt(s_count, "%u thermostat%s%s shared", (unsigned)mi.endpoints, mi.endpoints == 1 ? "" : "s",
                           mi.hw_endpoints ? " and hot water" : "");
 
@@ -139,6 +139,7 @@ static void matter_refresh(uint32_t dirty)
 
 static lv_obj_t *matter_create(void)
 {
+    s_shown_qr[0] = 0; /* no code drawn yet, also when built again */
     s_scr = ui_screen_new();
     ui_hdr_t h = ui_header(s_scr, "Matter", back_event);
     s_count = ui_label(h.right, F_LABEL, C_MUTED, "");
@@ -200,7 +201,7 @@ static lv_obj_t *matter_create(void)
         lv_obj_set_style_border_color(r, C_BORDER, 0);
         lv_obj_set_style_border_width(r, 1, 0);
         lv_obj_set_flex_align(r, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        lv_obj_t *icon = ui_label(r, &hm_icon_22, C_COPPER, HM_ICON_SHARE);
+        lv_obj_t *icon = ui_label(r, &hm_icon_22, C_ACCENT, HM_ICON_SHARE);
         (void)icon;
         s_row_name[i] = ui_label(r, F_LABEL, C_TEXT, "");
         lv_obj_set_flex_grow(s_row_name[i], 1);
