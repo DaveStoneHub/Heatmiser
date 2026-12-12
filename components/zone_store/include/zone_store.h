@@ -6,7 +6,8 @@
  *   restored at boot; every saved zone is added to the poller.
  * - The poller's events keep each zone's view current. Readers take a copy
  *   with zone_store_get(); zone_store_take_dirty() says which zones changed.
- * - Change requests (setpoint, mode, key lock, hold, hot water, programme)
+ * - Change requests (setpoint, frost temperature, mode, key lock, hold, hot
+ *   water, programme)
  *   are queued
  *   on the bus. Until the stat confirms one, the view carries it as pending,
  *   so the screen can show what was asked for. A write that fails is dropped,
@@ -68,6 +69,8 @@ zone_err_t zone_store_rename(uint8_t addr, const char *name);
 
 /* Changes, queued on the bus. */
 zone_err_t zone_store_set_temp(uint8_t addr, int celsius);
+/* Frost protection temperature, HM_FROST_TEMP_MIN-MAX (7-17). */
+zone_err_t zone_store_set_frost(uint8_t addr, int celsius);
 zone_err_t zone_store_set_mode(uint8_t addr, hm_mode_t mode);
 zone_err_t zone_store_set_lock(uint8_t addr, bool locked);
 zone_err_t zone_store_set_hold(uint8_t addr, unsigned minutes);

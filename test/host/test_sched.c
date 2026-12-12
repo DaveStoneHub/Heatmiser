@@ -440,6 +440,47 @@ static void test_write_confirmed(void)
     CHECK_EQ(hm_sched_queue_len(s), 0);
 }
 
+/* Frost temperature (issue #31): written, read back and confirmed on a PRT
+ * and a PRT/HW-N; a stat that acks but keeps its old value is a mismatch. */
+static void test_frost_write(void)
+{
+    hm_sched_t *s = new_sched(NULL);
+    sim_prt(1, 18);
+    sim_prthw(12);
+    hm_sched_add(s, 1);
+    hm_sched_add(s, 12);
+    run_for(s, 2000);
+
+    hm_write_t w;
+    uint32_t id = 0;
+    CHECK_EQ(hm_wr_frost_temp(&w, 14), HM_WR_OK);
+    CHECK_EQ(hm_sched_write(s, 1, &w, &id), 0);
+    run_for(s, 3000);
+    const hm_event_t *e = write_done(id);
+    CHECK(e && e->wdone == HM_WDONE_OK && e->write.addr == HM_UA_FROST_TEMP);
+    hm_stat_t st;
+    hm_sched_get(s, 1, &st);
+    CHECK_EQ(st.dcb[17], 14);
+
+    CHECK_EQ(hm_wr_frost_temp(&w, 8), HM_WR_OK);
+    CHECK_EQ(hm_sched_write(s, 12, &w, &id), 0);
+    run_for(s, 3000);
+    e = write_done(id);
+    CHECK(e && e->wdone == HM_WDONE_OK);
+    hm_sched_get(s, 12, &st);
+    CHECK_EQ(st.dcb[17], 8);
+
+    S.st[1].ack_no_apply = true;
+    hm_wr_frost_temp(&w, 16);
+    hm_sched_write(s, 1, &w, &id);
+    run_for(s, 20000);
+    e = write_done(id);
+    CHECK(e && e->wdone == HM_WDONE_MISMATCH);
+    hm_sched_get(s, 1, &st);
+    CHECK_EQ(st.dcb[17], 14); /* the view falls back to what the stat has */
+    S.st[1].ack_no_apply = false;
+}
+
 static void test_write_goes_first(void)
 {
     hm_sched_t *s = new_sched(NULL);
@@ -810,6 +851,7 @@ void test_sched_all(void)
     test_offline_backoff();
     test_read_retry_in_slot();
     test_write_confirmed();
+    test_frost_write();
     test_write_goes_first();
     test_write_retries();
     test_write_coalesce_and_limits();

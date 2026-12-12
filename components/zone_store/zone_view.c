@@ -60,6 +60,11 @@ uint8_t zone_view_shown_set(const zone_view_t *v)
     return v->pend.set_temp ? v->pend.set_temp_c : v->set_temp;
 }
 
+uint8_t zone_view_shown_frost(const zone_view_t *v)
+{
+    return v->pend.frost ? v->pend.frost_c : v->frost_temp;
+}
+
 hm_mode_t zone_view_shown_mode(const zone_view_t *v)
 {
     return v->pend.mode ? v->pend.mode_v : v->mode;
@@ -73,7 +78,7 @@ bool zone_view_shown_lock(const zone_view_t *v)
 bool zone_view_busy(const zone_view_t *v)
 {
     const zone_pending_t *p = &v->pend;
-    return p->set_temp || p->mode || p->lock || p->hold || p->hw || p->comfort || p->hw_timer;
+    return p->set_temp || p->frost || p->mode || p->lock || p->hold || p->hw || p->comfort || p->hw_timer;
 }
 
 void zone_fmt_t10(int16_t t, char *buf, size_t cap)

@@ -22,8 +22,10 @@ CI renders the same set on every push (the "UI preview screenshots" job, artifac
 | 02-dashboard | ![02-dashboard](02-dashboard.png) |
 | 03-quick-adjust | ![03-quick-adjust](03-quick-adjust.png) |
 | 04-zone-heating | ![04-zone-heating](04-zone-heating.png) |
+| 04b-zone-frost-adjust | ![04b-zone-frost-adjust](04b-zone-frost-adjust.png) |
 | 05-zone-setting | ![05-zone-setting](05-zone-setting.png) |
 | 06-zone-frost | ![06-zone-frost](06-zone-frost.png) |
+| 06b-zone-frost-setting | ![06b-zone-frost-setting](06b-zone-frost-setting.png) |
 | 07-zone-offline | ![07-zone-offline](07-zone-offline.png) |
 | 08-zone-floor-hold | ![08-zone-floor-hold](08-zone-floor-hold.png) |
 | 09-zone-fault | ![09-zone-fault](09-zone-fault.png) |

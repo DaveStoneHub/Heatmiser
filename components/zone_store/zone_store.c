@@ -50,7 +50,7 @@ static const char *TAG = "zones";
 /* Pending write ids per zone. 0 = queued but its id is not known yet; the
  * listener then matches on the field's address instead. */
 typedef struct {
-    uint32_t set, lock, hold, hw;
+    uint32_t set, frost, lock, hold, hw;
     uint32_t mode_last;      /* the last write of a mode change */
     uint32_t mode_first;     /* the first, when a mode change takes two */
     uint32_t comfort[7], hwt[7];
@@ -320,6 +320,14 @@ static void write_done_locked(const hm_event_t *ev)
                 notice_locked("%s: setpoint %u\xC2\xB0 not taken (%s)", v->cfg.name, v->pend.set_temp_c, why);
             }
             v->pend.set_temp = false;
+        }
+        break;
+    case HM_UA_FROST_TEMP:
+        if (v->pend.frost && MATCH(frost)) {
+            if (!ok) {
+                notice_locked("%s: frost temperature %u\xC2\xB0 not taken (%s)", v->cfg.name, v->pend.frost_c, why);
+            }
+            v->pend.frost = false;
         }
         break;
     case HM_UA_ON_OFF:
@@ -790,7 +798,7 @@ zone_err_t zone_store_set_hw_endpoint(uint8_t addr, uint16_t endpoint)
     return err == ESP_OK ? ZONE_OK : ZONE_ERR_STORAGE;
 }
 
-typedef enum { F_SET, F_MODE, F_LOCK, F_HOLD, F_HW, F_COMFORT, F_HWT } field_t;
+typedef enum { F_SET, F_FROST, F_MODE, F_LOCK, F_HOLD, F_HW, F_COMFORT, F_HWT } field_t;
 
 /* Argument for the programme fields. */
 typedef struct {
@@ -830,6 +838,7 @@ static zone_err_t queue(uint8_t addr, field_t f, const hm_write_t *w, size_t n,
     zone_ids_t *id = &s_ids[i];
     switch (f) {
     case F_SET:  id->set = 0; break;
+    case F_FROST: id->frost = 0; break;
     case F_LOCK: id->lock = 0; break;
     case F_HOLD: id->hold = 0; break;
     case F_HW:   id->hw = 0; break;
@@ -855,6 +864,7 @@ static zone_err_t queue(uint8_t addr, field_t f, const hm_write_t *w, size_t n,
     lock();
     switch (f) {
     case F_SET:  if (s_view[i].pend.set_temp) id->set = ids[0]; break;
+    case F_FROST: if (s_view[i].pend.frost) id->frost = ids[0]; break;
     case F_LOCK: if (s_view[i].pend.lock) id->lock = ids[0]; break;
     case F_HOLD: if (s_view[i].pend.hold) id->hold = ids[0]; break;
     case F_HW:   if (s_view[i].pend.hw) id->hw = ids[0]; break;
@@ -889,6 +899,12 @@ static void pend_set(zone_view_t *v, const void *a)
     v->pend.set_temp_c = (uint8_t)*(const int *)a;
 }
 
+static void pend_frost(zone_view_t *v, const void *a)
+{
+    v->pend.frost = true;
+    v->pend.frost_c = (uint8_t)*(const int *)a;
+}
+
 static void pend_mode(zone_view_t *v, const void *a)
 {
     v->pend.mode = true;
@@ -918,6 +934,13 @@ zone_err_t zone_store_set_temp(uint8_t addr, int c)
     hm_write_t w;
     zone_err_t e = wr_err(hm_wr_set_temp(&w, c));
     return e ? e : queue(addr, F_SET, &w, 1, pend_set, &c);
+}
+
+zone_err_t zone_store_set_frost(uint8_t addr, int c)
+{
+    hm_write_t w;
+    zone_err_t e = wr_err(hm_wr_frost_temp(&w, c));
+    return e ? e : queue(addr, F_FROST, &w, 1, pend_frost, &c);
 }
 
 zone_err_t zone_store_set_mode(uint8_t addr, hm_mode_t m)
