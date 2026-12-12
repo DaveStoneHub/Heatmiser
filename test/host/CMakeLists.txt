@@ -11,9 +11,9 @@ set(ZONE ${CMAKE_CURRENT_SOURCE_DIR}/../../components/zone_store)
 set(MATTER ${CMAKE_CURRENT_SOURCE_DIR}/../../components/matter_bridge)
 set(OTA ${CMAKE_CURRENT_SOURCE_DIR}/../../components/ota)
 
-add_executable(hm_tests test_main.c test_write.c test_sched.c test_zone.c test_matter.c test_ota.c
+add_executable(hm_tests test_main.c test_write.c test_sched.c test_zone.c test_matter.c test_ota.c test_hist.c
                ${PROTO}/hm_crc.c ${PROTO}/hm_frame.c ${PROTO}/hm_dcb.c ${PROTO}/hm_write.c
-               ${SCHED}/hm_sched.c ${ZONE}/zone_view.c ${MATTER}/matter_map.c ${OTA}/ota_ver.c)
+               ${SCHED}/hm_sched.c ${ZONE}/zone_view.c ${ZONE}/zone_hist.c ${MATTER}/matter_map.c ${OTA}/ota_ver.c)
 target_include_directories(hm_tests PRIVATE ${PROTO}/include ${SCHED}/include ${ZONE}/include ${MATTER} ${OTA}/include)
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
   target_compile_options(hm_tests PRIVATE -Wall -Wextra -Werror -fsanitize=address,undefined)

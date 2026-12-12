@@ -25,6 +25,7 @@
 #include "hm_poller.h"
 #include "hm_write.h"
 #include "nvs.h"
+#include "zone_hist_store.h"
 
 static const char *TAG = "zones";
 
@@ -430,6 +431,14 @@ static void on_event(const hm_event_t *ev, void *arg)
     lock();
     switch (ev->type) {
     case HM_EV_UPDATED:
+        /* A fresh reading: the room temperature history takes it too. */
+        if (addr_ok(ev->stat)) {
+            refresh_locked(ev->stat);
+            if (s_used[ev->stat - 1]) {
+                zone_hist_store_feed(ev->stat, &s_view[ev->stat - 1]);
+            }
+        }
+        break;
     case HM_EV_ONLINE:
     case HM_EV_OFFLINE:
         if (addr_ok(ev->stat)) {
@@ -494,6 +503,7 @@ int zone_store_init(void)
     if (!s_mu || !s_hw_mu || !s_view || !s_ids) {
         return -1;
     }
+    zone_hist_store_init(); /* without it the bridge runs on, with no history */
     zone_cfg_t list[HM_SCHED_MAX_STATS];
     int n = load(list);
     uint16_t hw_ep[HM_SCHED_MAX_STATS] = { 0 };
@@ -713,6 +723,7 @@ zone_err_t zone_store_remove(uint8_t addr)
         return ZONE_ERR_ADDR;
     }
     hm_poller_remove(addr); /* cancels its queued writes; their events find no zone */
+    zone_hist_store_forget(addr);
     nvs_handle_t h;
     if (nvs_open(NVS_NS, NVS_READWRITE, &h) == ESP_OK) {
         char key[12];

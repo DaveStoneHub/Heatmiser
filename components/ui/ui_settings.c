@@ -1,6 +1,6 @@
 /* Settings: six setting tiles (timezone, units, poll interval, master
  * address, display timeout, PIN), the other screens, actions for every zone
- * (sync clocks, holiday, factory reset) and the accent colour. */
+ * (sync clocks, holiday, clear history, factory reset) and the accent colour. */
 #include <stdio.h>
 #include <string.h>
 
@@ -251,6 +251,22 @@ static void reset_event(lv_event_t *e)
                "Reset", do_reset, NULL);
 }
 
+static void do_clear_history(void *arg)
+{
+    (void)arg;
+    zone_store_hist_clear(0);
+    ui_toast("Temperature history cleared for every zone");
+}
+
+static void history_event(lv_event_t *e)
+{
+    (void)e;
+    ui_confirm("Clear history?",
+               "The bridge forgets the room temperature history of every zone, on the screen and on flash. "
+               "Recording starts again at once.",
+               "Clear", do_clear_history, NULL);
+}
+
 static void back_event(lv_event_t *e)
 {
     (void)e;
@@ -346,6 +362,7 @@ static lv_obj_t *settings_create(void)
     lv_obj_t *r2 = section(body, "ACTIONS");
     wide_btn(r2, HM_ICON_CLOCK "  Sync clocks now", sync_event, NULL);
     wide_btn(r2, HM_ICON_PALM "  Holiday, all zones", holiday_event, NULL);
+    wide_btn(r2, HM_ICON_TRASH "  Clear history", history_event, NULL);
     ui_btn_kind(wide_btn(r2, HM_ICON_RESET "  Factory reset", reset_event, NULL), UI_BTN_DANGER);
 
     accent_row(body);

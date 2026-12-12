@@ -36,7 +36,7 @@ flowchart TB
         OTA["ota task<br/>check, download, trial, rollback"]
         ZS["zone_store<br/>zone views, pending writes,<br/>dirty bits per reader (UI, Matter),<br/>boost and clock timers, notices"]
         CON["Console REPL (UART0)<br/>hourly HMBRIDGE-HEALTH line"]
-        FLASH[("Flash 16 MB<br/>nvs: zones, poll, master, hot water,<br/>Wi-Fi, PIN, TZ, Matter fabrics<br/>ota_0 / ota_1, fctry")]
+        FLASH[("Flash 16 MB<br/>nvs: zones, poll, master, hot water,<br/>Wi-Fi, PIN, TZ, Matter fabrics<br/>ota_0 / ota_1, fctry<br/>storage (LittleFS): temperature history")]
         LCD["Display hardware<br/>800x480 RGB panel, GT911 touch,<br/>CH422G backlight"]
         XCVR["Onboard RS485 transceiver<br/>auto direction, 120 ohm"]
         USB["USB-C 'UART' port"]
@@ -102,6 +102,20 @@ stat confirms it, and a failed write becomes a notice the screen shows as a
 toast. The zone list, names, Matter endpoint IDs, poll interval, master
 address and hot water overrides are saved in NVS.
 
+**Room temperature history.** Every reading the listener stores is also
+fed to the zone's history (`zone_hist.c`, pure C and host tested): each
+5-minute slot keeps the average of its polls, the target and how much of it
+the stat called for heat, for 24 hours, and each hour keeps the low, average
+and high of its twelve slots for 30 days. A zone's history is about 7 KB in
+PSRAM. Until SNTP sets the clock, slots count from boot; when it is set they
+move onto the wall clock and each zone's saved file fills in the time the
+bridge was off. The `zone_hist` timer (every minute) closes slots for stats
+that are not answering, so they show as gaps, and writes at most one zone's
+file a minute, each zone once an hour, to `/storage/hist/zNN.bin` on the
+`storage` partition (LittleFS), beside the old file and renamed over it.
+The History screen draws the graph once into a canvas in PSRAM when a new
+sample lands, not every frame.
+
 Three `esp_timer`s in the zone store do timed work: `boost_check` (every 5 s)
 ends hot water boosts on time, including ones that were running before a
 restart; `clock_check` (every 60 s) sets every stat's clock at 03:10 each day,
@@ -146,8 +160,9 @@ console and judges the week-long gate from those lines.
 ### Boot order (`main/main.c`)
 
 1. NVS.
-2. `hm_bus` and `hm_poller` (paused), then `zone_store`, which restores the
-   zones, adds them to the poller and starts polling.
+2. `hm_bus` and `hm_poller` (paused), then `zone_store`, which mounts the
+   storage partition for the history, restores the zones, adds them to the
+   poller and starts polling.
 3. `ota_init`, starting the trial of a new firmware if there is one.
 4. The display and the UI; a display fault does not stop the bus.
 5. Matter (endpoints are restored from the saved IDs before a controller can
@@ -166,6 +181,7 @@ console and judges the week-long gate from those lines.
 | `lcd_init` | `board` | 1, 5 | One-off: creates the RGB panel on core 1 |
 | console REPL | ESP-IDF | default | Bench commands on UART0 |
 | `zone_boost`, `zone_clock`, `zone_restore` | `zone_store` | esp_timer | Hot water boost end, clock sync, setpoint restore |
+| `zone_hist` | `zone_store` | esp_timer | Every minute: close history slots, save one zone's history file when due |
 | `health` | `main/health.c` | esp_timer | Hourly health line |
 | `ota_verify` | `ota` | esp_timer | Trial of a new firmware |
 | `wifi_retry` | `net` | esp_timer | Wi-Fi reconnect back-off |

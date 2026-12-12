@@ -1,0 +1,5 @@
+dependencies:
+  idf: ">=6.1"
+  # LittleFS on the storage partition, for the room temperature history.
+  joltwallet/littlefs:
+    version: "^1.23.0"

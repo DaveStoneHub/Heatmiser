@@ -121,6 +121,7 @@ void app_main(void)
     poll_register_commands();
     ui_register_commands();
     matter_register_command();
+    hist_register_command();
     health_register_commands();
 
 #if defined(CONFIG_ESP_CONSOLE_UART_DEFAULT) || defined(CONFIG_ESP_CONSOLE_UART_CUSTOM)

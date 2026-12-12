@@ -225,6 +225,23 @@ int main(int argc, char **argv)
     ui_show_zone(6);
     shot("10-zone-hold");
 
+    /* Room temperature history: the zone screen's last-24-hours line opens it. */
+    ui_show_zone(1);
+    run(1200);
+    tap(600, 358);                 /* the LAST 24 H tile */
+    shot("10b-history-day");
+    tap(642, 26);                  /* 7 days */
+    shot("10c-history-week");
+    tap(742, 26);                  /* 30 days */
+    shot("10d-history-month");
+    ui_show_history(12);           /* sensor failed three hours ago */
+    shot("10e-history-sensor-fault");
+    ui_show_history(2);            /* not answering for two days */
+    tap(642, 26);
+    shot("10f-history-offline-week");
+    ui_show_history(7);            /* frost protection */
+    shot("10g-history-frost");
+
     ui_show_dash();
     run(200);
     fake_notice("Kitchen: setpoint 21\xC2\xB0 not taken (no reply)");
