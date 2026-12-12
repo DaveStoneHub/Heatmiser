@@ -46,6 +46,83 @@ static void retry_cb(void *arg)
     }
 }
 
+/*
+ * One "Wi-Fi:" line per state change, so the boot log says what the driver's
+ * "wifi:Haven't to connect to a suitable AP now!" warning can't: whether a
+ * network is saved, a join is running, or a reconnect is pending.
+ */
+typedef enum { ST_UNKNOWN, ST_NONE, ST_JOINING, ST_DOWN, ST_UP } wifi_state_t;
+static volatile wifi_state_t s_state;
+
+static const char *reason_name(unsigned r)
+{
+    static const struct { uint8_t code; const char *name; } k[] = {
+        { WIFI_REASON_UNSPECIFIED, "UNSPECIFIED" },
+        { WIFI_REASON_AUTH_EXPIRE, "AUTH_EXPIRE" },
+        { WIFI_REASON_AUTH_LEAVE, "AUTH_LEAVE" },
+        { WIFI_REASON_DISASSOC_DUE_TO_INACTIVITY, "INACTIVITY" },
+        { WIFI_REASON_ASSOC_TOOMANY, "ASSOC_TOOMANY" },
+        { WIFI_REASON_ASSOC_LEAVE, "ASSOC_LEAVE" },
+        { WIFI_REASON_ASSOC_NOT_AUTHED, "ASSOC_NOT_AUTHED" },
+        { WIFI_REASON_MIC_FAILURE, "MIC_FAILURE" },
+        { WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT, "4WAY_HANDSHAKE_TIMEOUT" },
+        { WIFI_REASON_GROUP_KEY_UPDATE_TIMEOUT, "GROUP_KEY_UPDATE_TIMEOUT" },
+        { WIFI_REASON_802_1X_AUTH_FAILED, "802_1X_AUTH_FAILED" },
+        { WIFI_REASON_MISSING_ACKS, "MISSING_ACKS" },
+        { WIFI_REASON_STA_LEAVING, "STA_LEAVING" },
+        { WIFI_REASON_TIMEOUT, "TIMEOUT" },
+        { WIFI_REASON_PEER_INITIATED, "PEER_INITIATED" },
+        { WIFI_REASON_AP_INITIATED, "AP_INITIATED" },
+        { WIFI_REASON_BEACON_TIMEOUT, "BEACON_TIMEOUT" },
+        { WIFI_REASON_NO_AP_FOUND, "NO_AP_FOUND" },
+        { WIFI_REASON_AUTH_FAIL, "AUTH_FAIL" },
+        { WIFI_REASON_ASSOC_FAIL, "ASSOC_FAIL" },
+        { WIFI_REASON_HANDSHAKE_TIMEOUT, "HANDSHAKE_TIMEOUT" },
+        { WIFI_REASON_CONNECTION_FAIL, "CONNECTION_FAIL" },
+        { WIFI_REASON_AP_TSF_RESET, "AP_TSF_RESET" },
+        { WIFI_REASON_ROAMING, "ROAMING" },
+        { WIFI_REASON_SA_QUERY_TIMEOUT, "SA_QUERY_TIMEOUT" },
+        { WIFI_REASON_NO_AP_FOUND_W_COMPATIBLE_SECURITY, "NO_AP_FOUND_W_COMPATIBLE_SECURITY" },
+        { WIFI_REASON_NO_AP_FOUND_IN_AUTHMODE_THRESHOLD, "NO_AP_FOUND_IN_AUTHMODE_THRESHOLD" },
+        { WIFI_REASON_NO_AP_FOUND_IN_RSSI_THRESHOLD, "NO_AP_FOUND_IN_RSSI_THRESHOLD" },
+    };
+    for (size_t i = 0; i < sizeof k / sizeof k[0]; i++) {
+        if (k[i].code == r) {
+            return k[i].name;
+        }
+    }
+    return "OTHER";
+}
+
+/* Not associated: say whether a network is saved (so a join is running) or not. */
+static void report_idle(void)
+{
+    char ssid[33];
+    if (configured(ssid, sizeof ssid)) {
+        if (s_state != ST_JOINING) {
+            s_state = ST_JOINING;
+            ESP_LOGI(TAG, "Wi-Fi: joining '%s' (scan/association in progress). A driver \"suitable AP\" "
+                          "warning before this completes is normal.", ssid);
+        }
+    } else if (s_state != ST_NONE) {
+        s_state = ST_NONE;
+        ESP_LOGI(TAG, "Wi-Fi: no network saved. Commission with a Matter controller, or run "
+                      "'wifi join <ssid> <password>'.");
+    }
+}
+
+static void report_up(const esp_ip4_addr_t *ip)
+{
+    s_state = ST_UP;
+    wifi_ap_record_t ap;
+    if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
+        ESP_LOGI(TAG, "Wi-Fi: connected to '%.32s', IP " IPSTR ", RSSI %d dBm", (const char *)ap.ssid,
+                 IP2STR(ip), ap.rssi);
+    } else {
+        ESP_LOGI(TAG, "Wi-Fi: connected, IP " IPSTR, IP2STR(ip));
+    }
+}
+
 static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     (void)arg;
@@ -53,18 +130,30 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         if (!s_shared && configured(NULL, 0)) {
             esp_wifi_connect();
         }
+        report_idle();
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         const wifi_event_sta_disconnected_t *d = data;
+        bool was_up = s_up;
         if (s_up) {
             s_disconnects++;
         }
         s_up = false;
+        if (!configured(NULL, 0)) {
+            report_idle(); /* 'wifi forget' */
+            return;
+        }
+        s_state = ST_DOWN;
+        unsigned r = d ? d->reason : 0;
+        int n = d ? (d->ssid_len > 32 ? 32 : d->ssid_len) : 0;
+        const char *ssid = d ? (const char *)d->ssid : "";
+        const char *what = was_up ? "lost" : "could not join";
         if (s_shared) {
-            ESP_LOGW(TAG, "Wi-Fi disconnected (reason %d)", d ? d->reason : -1);
+            ESP_LOGW(TAG, "Wi-Fi: %s '%.*s' (reason %u: %s); Matter will reconnect", what, n, ssid, r,
+                     reason_name(r));
             return; /* Matter reconnects */
         }
-        ESP_LOGW(TAG, "Wi-Fi disconnected (reason %d); retrying in %u s", d ? d->reason : -1,
-                 (unsigned)(s_retry_ms / 1000));
+        ESP_LOGW(TAG, "Wi-Fi: %s '%.*s' (reason %u: %s); retrying in %u s", what, n, ssid, r,
+                 reason_name(r), (unsigned)(s_retry_ms / 1000));
         esp_timer_stop(s_retry);
         esp_timer_start_once(s_retry, (uint64_t)s_retry_ms * 1000);
         s_retry_ms = s_retry_ms * 2 > RETRY_MAX_MS ? RETRY_MAX_MS : s_retry_ms * 2;
@@ -72,7 +161,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         const ip_event_got_ip_t *e = data;
         s_up = true;
         s_retry_ms = RETRY_MIN_MS;
-        ESP_LOGI(TAG, "Wi-Fi up, IP " IPSTR, IP2STR(&e->ip_info.ip));
+        report_up(&e->ip_info.ip);
     }
 }
 
@@ -120,6 +209,7 @@ esp_err_t net_attach(void)
         return ESP_ERR_INVALID_STATE; /* Matter has not set up Wi-Fi, or it failed */
     }
     s_shared = true;
+    ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_START, on_event, NULL));
     ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_DISCONNECTED, on_event, NULL));
     ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_event, NULL));
     const esp_timer_create_args_t ta = { .callback = retry_cb, .name = "wifi_retry" };
@@ -130,11 +220,10 @@ esp_err_t net_attach(void)
     }
     s_started = true;
     start_sntp();
-    char ssid[33];
-    if (configured(ssid, sizeof ssid)) {
-        ESP_LOGI(TAG, "Matter is joining '%s'", ssid);
+    if (s_up) {
+        report_up(&ip.ip);
     } else {
-        ESP_LOGI(TAG, "no Wi-Fi saved; pair with a Matter controller, or 'wifi join <ssid> <password>'");
+        report_idle(); /* Matter drives the join */
     }
     return ESP_OK;
 }
@@ -164,13 +253,7 @@ esp_err_t net_init(void)
     ESP_ERROR_CHECK(esp_wifi_start());
     s_started = true;
     start_sntp();
-
-    char ssid[33];
-    if (configured(ssid, sizeof ssid)) {
-        ESP_LOGI(TAG, "joining '%s'", ssid);
-    } else {
-        ESP_LOGI(TAG, "no Wi-Fi saved; use 'wifi join <ssid> <password>'");
-    }
+    report_idle();
     return ESP_OK;
 }
 
@@ -191,6 +274,8 @@ esp_err_t net_join(const char *ssid, const char *password)
     esp_wifi_disconnect();
     esp_err_t err = esp_wifi_set_config(WIFI_IF_STA, &c);
     if (err == ESP_OK) {
+        s_state = ST_UNKNOWN; /* always say which network we are now joining */
+        report_idle();
         err = esp_wifi_connect();
     }
     return err;
@@ -201,7 +286,9 @@ esp_err_t net_forget(void)
     esp_timer_stop(s_retry);
     esp_wifi_disconnect();
     wifi_config_t c = { 0 };
-    return esp_wifi_set_config(WIFI_IF_STA, &c);
+    esp_err_t err = esp_wifi_set_config(WIFI_IF_STA, &c);
+    report_idle();
+    return err;
 }
 
 void net_status(net_status_t *o)
