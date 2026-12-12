@@ -240,8 +240,7 @@ static void zone_refresh(uint32_t dirty)
                      v.pend.frost ? ELLIPSIS : "", v.frost_enabled ? "" : ", protection off");
             info_set(2, "Frost", buf, C_TEXT);
         } else {
-            snprintf(buf, sizeof buf, "%u" DEG "%s, %s", zone_view_shown_frost(&v),
-                     v.pend.frost ? ELLIPSIS : "", v.frost_enabled ? "on" : "off");
+            snprintf(buf, sizeof buf, "%u" DEG "%s", zone_view_shown_frost(&v), v.pend.frost ? ELLIPSIS : "");
             info_set(2, "Frost protection", buf, frost_edit ? C_COPPER : C_TEXT);
         }
         info_set(3, offline ? "Last heard" : "Last update", "", C_TEXT);
