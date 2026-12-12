@@ -230,8 +230,15 @@ static void test_encode_single_bytes(void)
 
     CHECK_EQ(hm_wr_frost_temp(&w, 12), HM_WR_OK);
     b = 12; check_w(&w, 17, &b, 1);
+    CHECK_EQ(hm_wr_frost_temp(&w, 7), HM_WR_OK);   /* the V3.9 range, 7-17 */
+    b = 7; check_w(&w, 17, &b, 1);
+    CHECK_EQ(hm_wr_frost_temp(&w, 17), HM_WR_OK);
+    b = 17; check_w(&w, 17, &b, 1);
     CHECK_EQ(hm_wr_frost_temp(&w, 6), HM_WR_RANGE);
     CHECK_EQ(hm_wr_frost_temp(&w, 18), HM_WR_RANGE);
+    CHECK_EQ(hm_wr_frost_temp(&w, 0), HM_WR_RANGE);
+    CHECK_EQ(hm_wr_frost_temp(&w, -1), HM_WR_RANGE);
+    CHECK_EQ(hm_wr_frost_temp(&w, 35), HM_WR_RANGE);
 
     CHECK_EQ(hm_wr_floor_max(&w, 28), HM_WR_OK);
     b = 28; check_w(&w, 19, &b, 1);
@@ -380,6 +387,16 @@ static void test_write_frames(void)
     char d[40];
     hm_write_describe(&w, d, sizeof d);
     CHECK(strcmp(d, "set temp 22") == 0);
+
+    /* Frost temperature 12 to stat 7: unique address 17, one byte. */
+    CHECK_EQ(hm_wr_frost_temp(&w, 12), HM_WR_OK);
+    CHECK_EQ(hm_write_frame(&w, f, sizeof f, 7, 0x81), 11);
+    const uint8_t want_frost[] = { 0x07, 0x0B, 0x81, 0x01, 0x11, 0x00, 0x01, 0x00, 12 };
+    CHECK(memcmp(f, want_frost, sizeof want_frost) == 0);
+    CHECK_EQ(f[9] | (f[10] << 8), hm_crc16(f, 9));
+    hm_write_describe(&w, d, sizeof d);
+    CHECK(strcmp(d, "frost temp 12") == 0);
+
     hm_wr_hold(&w, 90);
     hm_write_describe(&w, d, sizeof d);
     CHECK(strcmp(d, "hold 90 min") == 0);
@@ -441,6 +458,11 @@ static void test_verify_captured(void)
     hm_wr_on_off(&w, true);
     CHECK_EQ(hm_write_verify(&w, d, sizeof d), HM_VERIFY_OK);
     hm_wr_frost_temp(&w, 16);
+    CHECK_EQ(hm_write_verify(&w, d, sizeof d), HM_VERIFY_OK);
+    hm_wr_frost_temp(&w, 10);
+    CHECK_EQ(hm_write_verify(&w, d, sizeof d), HM_VERIFY_MISMATCH);
+    apply(d, &w);
+    CHECK_EQ(d[17], 10);
     CHECK_EQ(hm_write_verify(&w, d, sizeof d), HM_VERIFY_OK);
     hm_wr_frost_enable(&w, true); /* byte 7 reads 00 with frost enabled */
     CHECK_EQ(hm_write_verify(&w, d, sizeof d), HM_VERIFY_OK);
@@ -509,6 +531,13 @@ static void test_verify_prthw(void)
     CHECK_EQ(hm_write_verify(&w, h, sizeof h), HM_VERIFY_OK);
     hm_wr_hw_state(&w, HM_MODEL_PRTHW, HM_HW_FOLLOW_TIMER);
     CHECK_EQ(hm_write_verify(&w, h, sizeof h), HM_VERIFY_UNCHECKED);
+
+    /* The PRT/HW-N has frost temperature at the same place. */
+    hm_wr_frost_temp(&w, 9);
+    CHECK_EQ(hm_write_verify(&w, h, sizeof h), HM_VERIFY_MISMATCH);
+    apply(h, &w);
+    CHECK_EQ(h[17], 9);
+    CHECK_EQ(hm_write_verify(&w, h, sizeof h), HM_VERIFY_OK);
 
     const hm_period_t on[4] = { { 6, 30, 0 }, { 24, 0, 0 }, { 24, 0, 0 }, { 24, 0, 0 } };
     const hm_period_t off[4] = { { 8, 0, 0 }, { 24, 0, 0 }, { 24, 0, 0 }, { 24, 0, 0 } };

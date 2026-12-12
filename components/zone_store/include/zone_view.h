@@ -35,10 +35,11 @@ typedef struct {
 
 /* A write the user asked for that the stat has not confirmed yet. */
 typedef struct {
-    bool     set_temp, mode, lock, hold, hw;
+    bool     set_temp, mode, lock, hold, hw, frost;
     uint8_t  comfort;               /* bit per programme day being written */
     uint8_t  hw_timer;              /* the same for hot water timers */
     uint8_t  set_temp_c;
+    uint8_t  frost_c;
     hm_mode_t mode_v;
     bool     lock_v;
     uint16_t hold_min;
@@ -105,9 +106,10 @@ typedef struct {
  * left alone. now_ms is the scheduler clock. */
 void zone_view_from_stat(const hm_stat_t *st, uint32_t now_ms, zone_view_t *v);
 
-/* Setpoint and mode the screen should show: the pending request if there is
+/* Setpoint, frost temperature and mode the screen should show: the pending request if there is
  * one, else what the stat reports. */
 uint8_t   zone_view_shown_set(const zone_view_t *v);
+uint8_t   zone_view_shown_frost(const zone_view_t *v);
 hm_mode_t zone_view_shown_mode(const zone_view_t *v);
 bool      zone_view_shown_lock(const zone_view_t *v);
 bool      zone_view_busy(const zone_view_t *v);

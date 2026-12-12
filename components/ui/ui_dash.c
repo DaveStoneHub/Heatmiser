@@ -1,6 +1,7 @@
 /* Dashboard: a tile per zone, 4 across and 3 down, scrolling past 12, with a
  * hot water tile after each PRT/HW-N. Tap a tile for the zone (or the hot
- * water screen); long-press a zone for a quick +/-. */
+ * water screen); long-press a zone for a quick +/- of its setpoint (or frost
+ * temperature in Frost). */
 #include <stdio.h>
 #include <string.h>
 
@@ -26,6 +27,7 @@ static uint32_t s_has_hw; /* tiles built with a hot water tile */
 static struct {
     lv_obj_t *value;
     uint8_t addr;
+    bool frost;
     lv_timer_t *timer;
 } s_quick;
 
@@ -41,11 +43,11 @@ static void quick_show_value(void)
 {
     int c;
     zone_view_t v;
-    if (!ui_dial_value(s_quick.addr, &c)) {
+    if (!ui_dial_value(s_quick.addr, s_quick.frost, &c)) {
         if (!ui_zone(s_quick.addr, &v)) {
             return;
         }
-        c = zone_view_shown_set(&v);
+        c = s_quick.frost ? zone_view_shown_frost(&v) : zone_view_shown_set(&v);
     }
     lv_label_set_text_fmt(s_quick.value, "%d" DEG, c);
 }
@@ -53,7 +55,7 @@ static void quick_show_value(void)
 static void quick_step(lv_event_t *e)
 {
     int d = (int)(intptr_t)lv_event_get_user_data(e);
-    ui_dial_nudge(s_quick.addr, d);
+    ui_dial_nudge(s_quick.addr, s_quick.frost, d);
     quick_show_value();
     lv_timer_reset(s_quick.timer);
 }
@@ -65,7 +67,7 @@ static void quick_open_zone(lv_event_t *e)
     ui_show_zone(s_quick.addr);
 }
 
-static void quick_open(uint8_t addr)
+void ui_quick_adjust(uint8_t addr, bool frost, bool with_open)
 {
     zone_view_t v;
     if (!ui_zone(addr, &v)) {
@@ -75,12 +77,11 @@ static void quick_open(uint8_t addr)
         ui_toast(v.link == HM_LINK_OFFLINE ? "That stat is offline" : "Waiting for the stat to answer");
         return;
     }
-    if (zone_view_shown_mode(&v) != HM_MODE_HEAT) {
-        ui_show_zone(addr); /* the setpoint only applies in Heat */
-        return;
-    }
     s_quick.addr = addr;
-    lv_obj_t *box = ui_popup(v.cfg.name, 520, 300, true);
+    s_quick.frost = frost;
+    char title[ZONE_NAME_MAX + 24];
+    snprintf(title, sizeof title, "%s%s", v.cfg.name, frost ? ": frost protection" : "");
+    lv_obj_t *box = ui_popup(title, 520, with_open ? 300 : 226, true);
     lv_obj_t *row = ui_box(box);
     lv_obj_set_size(row, LV_PCT(100), 140);
     lv_obj_t *minus = ui_btn(row, HM_ICON_MINUS, quick_step, (void *)(intptr_t)-1);
@@ -93,14 +94,32 @@ static void quick_open(uint8_t addr)
     lv_obj_align(plus, LV_ALIGN_RIGHT_MID, 0, 0);
     s_quick.value = ui_label(row, &hm_bc600_112, C_COPPER, "");
     lv_obj_align(s_quick.value, LV_ALIGN_CENTER, 0, 4);
-    lv_obj_t *open = ui_btn(box, "Open zone  " HM_ICON_NEXT, quick_open_zone, NULL);
-    lv_obj_set_width(open, LV_PCT(100));
+    if (with_open) {
+        lv_obj_t *open = ui_btn(box, "Open zone  " HM_ICON_NEXT, quick_open_zone, NULL);
+        lv_obj_set_width(open, LV_PCT(100));
+    }
     quick_show_value();
     if (!s_quick.timer) {
         s_quick.timer = lv_timer_create(quick_timeout, 5000, NULL);
     }
     lv_timer_reset(s_quick.timer);
     lv_timer_resume(s_quick.timer);
+}
+
+/* Long-press on a tile: the setpoint in Heat, the frost temperature in
+ * Frost; Off has nothing to adjust, so the zone opens. */
+static void quick_open(uint8_t addr)
+{
+    zone_view_t v;
+    if (!ui_zone(addr, &v)) {
+        return;
+    }
+    const hm_mode_t mode = zone_view_shown_mode(&v);
+    if (v.have && v.link != HM_LINK_OFFLINE && mode == HM_MODE_OFF) {
+        ui_show_zone(addr);
+        return;
+    }
+    ui_quick_adjust(addr, mode == HM_MODE_FROST, true);
 }
 
 /* ---- tiles --------------------------------------------------------------------------- */
@@ -280,10 +299,14 @@ static void tile_show(tile_t *t, const zone_view_t *v)
     } else if (v->holiday_h) {
         snprintf(buf, sizeof buf, "Holiday, %u h", v->holiday_h);
     } else if (mode == HM_MODE_FROST) {
-        snprintf(buf, sizeof buf, "Frost %u" DEG "%s", v->frost_temp, v->pend.mode ? ELLIPSIS : "");
+        if (!ui_dial_value(v->cfg.addr, true, &dial)) {
+            dial = zone_view_shown_frost(v);
+        }
+        snprintf(buf, sizeof buf, "Frost %d" DEG "%s", dial,
+                 v->pend.mode || v->pend.frost || ui_dial_value(v->cfg.addr, true, &dial) ? ELLIPSIS : "");
     } else if (mode == HM_MODE_OFF) {
         snprintf(buf, sizeof buf, "Off%s", v->pend.mode ? ELLIPSIS : "");
-    } else if (ui_dial_value(v->cfg.addr, &dial)) {
+    } else if (ui_dial_value(v->cfg.addr, false, &dial)) {
         snprintf(buf, sizeof buf, "Set %d" DEG ELLIPSIS, dial);
     } else {
         int n = snprintf(buf, sizeof buf, "Set %u" DEG "%s", zone_view_shown_set(v),

@@ -160,11 +160,17 @@ void ui_clock_text(char *buf, size_t cap, bool with_day);
  * clock if set, else the stat's; false if neither is known. */
 bool ui_now(const zone_view_t *v, int *wday, int *minute);
 
-/* Setpoint dial: one pending change at a time, sent after DIAL_SETTLE_MS. */
-void ui_dial_nudge(uint8_t addr, int delta);   /* +-1 from the shown value */
-void ui_dial_set(uint8_t addr, int celsius);
-bool ui_dial_value(uint8_t addr, int *celsius); /* a change not yet sent */
+/* Setpoint dial: one pending change at a time, sent after DIAL_SETTLE_MS.
+ * frost picks the zone's frost temperature (7-17) instead of its setpoint
+ * (5-35); values are clamped to that range. */
+void ui_dial_nudge(uint8_t addr, bool frost, int delta);   /* +-1 from the shown value */
+void ui_dial_set(uint8_t addr, bool frost, int celsius);
+bool ui_dial_value(uint8_t addr, bool frost, int *celsius); /* a change not yet sent */
 void ui_dial_flush(void);
+
+/* The quick +/- popup (dashboard long-press) for a zone's setpoint, or its
+ * frost temperature. with_open adds an "Open zone" button. */
+void ui_quick_adjust(uint8_t addr, bool frost, bool with_open);
 
 /* Refresh every built screen for these dirty zones. */
 void ui_refresh(uint32_t dirty);

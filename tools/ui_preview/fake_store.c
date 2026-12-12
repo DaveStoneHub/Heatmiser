@@ -191,6 +191,15 @@ zone_err_t zone_store_set_temp(uint8_t addr, int c)
     return e;
 }
 
+zone_err_t zone_store_set_frost(uint8_t addr, int c)
+{
+    zone_err_t e = check(addr);
+    if (!e) {
+        s_z[addr - 1].frost_temp = (uint8_t)c;
+    }
+    return e;
+}
+
 zone_err_t zone_store_set_mode(uint8_t addr, hm_mode_t m)
 {
     zone_err_t e = check(addr);

@@ -185,8 +185,19 @@ int main(int argc, char **argv)
     shot("05-zone-setting");
     run(1000);
 
+    ui_show_zone(1);
+    tap(600, 326);                 /* the frost protection row */
+    tap(600, 234);                 /* + */
+    tap(600, 234);
+    shot("04b-zone-frost-adjust");
+    run(6000);                     /* popup times out, change sent */
+
     ui_show_zone(7);
     shot("06-zone-frost");
+    tap(355, 422);                 /* + under the dial adjusts the frost temperature */
+    tap(355, 422);
+    shot("06b-zone-frost-setting");
+    run(1000);
     ui_show_zone(2);
     shot("07-zone-offline");
     ui_show_zone(10);

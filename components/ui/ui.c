@@ -485,6 +485,7 @@ void ui_choose(const char *title, const char *const *opts, int n, int selected, 
 
 static struct {
     bool active;
+    bool frost;       /* the frost temperature, not the setpoint */
     uint8_t addr;
     int value;
     lv_timer_t *timer;
@@ -494,6 +495,11 @@ static void dial_send(lv_timer_t *t)
 {
     (void)t;
     ui_dial_flush();
+}
+
+static int dial_shown(const zone_view_t *v, bool frost)
+{
+    return frost ? zone_view_shown_frost(v) : zone_view_shown_set(v);
 }
 
 void ui_dial_flush(void)
@@ -506,27 +512,28 @@ void ui_dial_flush(void)
     }
     s_dial.active = false;
     zone_view_t v;
-    if (ui_zone(s_dial.addr, &v) && zone_view_shown_set(&v) == s_dial.value) {
+    if (ui_zone(s_dial.addr, &v) && dial_shown(&v, s_dial.frost) == s_dial.value) {
         return; /* back where it was */
     }
-    ui_report(zone_store_set_temp(s_dial.addr, s_dial.value), "Setpoint");
+    if (s_dial.frost) {
+        ui_report(zone_store_set_frost(s_dial.addr, s_dial.value), "Frost temperature");
+    } else {
+        ui_report(zone_store_set_temp(s_dial.addr, s_dial.value), "Setpoint");
+    }
     ui_refresh(1u << (s_dial.addr - 1));
 }
 
-void ui_dial_set(uint8_t addr, int c)
+void ui_dial_set(uint8_t addr, bool frost, int c)
 {
-    if (s_dial.active && s_dial.addr != addr) {
+    if (s_dial.active && (s_dial.addr != addr || s_dial.frost != frost)) {
         ui_dial_flush();
     }
-    if (c < HM_SET_TEMP_MIN) {
-        c = HM_SET_TEMP_MIN;
-    }
-    if (c > HM_SET_TEMP_MAX) {
-        c = HM_SET_TEMP_MAX;
-    }
+    const int lo = frost ? HM_FROST_TEMP_MIN : HM_SET_TEMP_MIN;
+    const int hi = frost ? HM_FROST_TEMP_MAX : HM_SET_TEMP_MAX;
     s_dial.active = true;
+    s_dial.frost = frost;
     s_dial.addr = addr;
-    s_dial.value = c;
+    s_dial.value = c < lo ? lo : c > hi ? hi : c;
     if (!s_dial.timer) {
         s_dial.timer = lv_timer_create(dial_send, DIAL_SETTLE_MS, NULL);
     }
@@ -534,22 +541,22 @@ void ui_dial_set(uint8_t addr, int c)
     lv_timer_resume(s_dial.timer);
 }
 
-void ui_dial_nudge(uint8_t addr, int delta)
+void ui_dial_nudge(uint8_t addr, bool frost, int delta)
 {
     int cur;
-    if (!ui_dial_value(addr, &cur)) {
+    if (!ui_dial_value(addr, frost, &cur)) {
         zone_view_t v;
         if (!ui_zone(addr, &v) || !v.have) {
             return;
         }
-        cur = zone_view_shown_set(&v);
+        cur = dial_shown(&v, frost);
     }
-    ui_dial_set(addr, cur + delta);
+    ui_dial_set(addr, frost, cur + delta);
 }
 
-bool ui_dial_value(uint8_t addr, int *c)
+bool ui_dial_value(uint8_t addr, bool frost, int *c)
 {
-    if (s_dial.active && s_dial.addr == addr) {
+    if (s_dial.active && s_dial.addr == addr && s_dial.frost == frost) {
         *c = s_dial.value;
         return true;
     }

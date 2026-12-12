@@ -1,5 +1,6 @@
 /* Zone detail: the setpoint dial, mode, hold, key lock and the stat's details
- * for one zone, with ways to its schedule and to rename it. */
+ * for one zone, with ways to its schedule and to rename it. In Frost the dial
+ * sets the frost temperature; in Heat, tapping the frost row does. */
 #include <stdio.h>
 #include <string.h>
 
@@ -13,7 +14,8 @@ static lv_obj_t *s_scr, *s_title, *s_state;
 static lv_obj_t *s_left, *s_arc, *s_set, *s_set_deg, *s_set_cap, *s_now, *s_minus, *s_plus;
 static lv_obj_t *s_mode[3], *s_hold[4];
 static lv_obj_t *s_info_val[4], *s_info_key[4];
-static lv_obj_t *s_lock, *s_sched;
+static lv_obj_t *s_lock, *s_sched, *s_range, *s_frost_row, *s_frost_go;
+static bool s_dial_frost; /* the dial is set up for the frost temperature */
 static bool s_updating; /* setting widgets from the store, not from a touch */
 
 static const hm_mode_t s_modes[3] = { HM_MODE_HEAT, HM_MODE_FROST, HM_MODE_OFF };
@@ -48,13 +50,13 @@ static void arc_event(lv_event_t *e)
         return;
     }
     int v = lv_arc_get_value(lv_event_get_target(e));
-    ui_dial_set(ui_cur_addr, v);
+    ui_dial_set(ui_cur_addr, s_dial_frost, v);
     refresh_me();
 }
 
 static void step_event(lv_event_t *e)
 {
-    ui_dial_nudge(ui_cur_addr, (int)(intptr_t)lv_event_get_user_data(e));
+    ui_dial_nudge(ui_cur_addr, s_dial_frost, (int)(intptr_t)lv_event_get_user_data(e));
     refresh_me();
 }
 
@@ -82,6 +84,13 @@ static void lock_event(lv_event_t *e)
         ui_report(zone_store_set_lock(ui_cur_addr, !zone_view_shown_lock(&v)), "Key lock");
         refresh_me();
     }
+}
+
+static void frost_row_event(lv_event_t *e)
+{
+    (void)e;
+    ui_dial_flush();
+    ui_quick_adjust(ui_cur_addr, true, false);
 }
 
 static void info_set(int row, const char *key, const char *val, lv_color_t c)
@@ -134,16 +143,20 @@ static void zone_refresh(uint32_t dirty)
     lv_obj_set_style_border_color(s_left, heating ? C_HEAT_BORDER : C_BORDER, 0);
     int dial;
     const bool frost = mode == HM_MODE_FROST;
-    const bool pending = ui_dial_value(ui_cur_addr, &dial);
-    int shown = pending ? dial : frost ? v.frost_temp : zone_view_shown_set(&v);
-    const bool dial_on = live && mode == HM_MODE_HEAT;
+    if (frost != s_dial_frost) {
+        s_dial_frost = frost;
+        lv_arc_set_range(s_arc, frost ? HM_FROST_TEMP_MIN : HM_SET_TEMP_MIN,
+                         frost ? HM_FROST_TEMP_MAX : HM_SET_TEMP_MAX);
+        lv_label_set_text(s_range, frost ? "7 to 17" DEG ", frost protection" : "5 to 35" DEG ", whole degrees");
+    }
+    const bool pending = ui_dial_value(ui_cur_addr, frost, &dial);
+    int shown = pending ? dial : frost ? zone_view_shown_frost(&v) : zone_view_shown_set(&v);
+    const bool dial_on = live && (mode == HM_MODE_HEAT || frost);
     ui_enable(s_arc, dial_on);
     ui_enable(s_minus, dial_on);
     ui_enable(s_plus, dial_on);
-    if (v.have && shown >= HM_SET_TEMP_MIN && shown <= HM_SET_TEMP_MAX) {
-        lv_arc_set_value(s_arc, shown);
-    } else if (v.have && frost) {
-        lv_arc_set_value(s_arc, HM_SET_TEMP_MIN);
+    if (v.have) {
+        lv_arc_set_value(s_arc, shown); /* the arc clamps to its range */
     }
     if (v.have && mode != HM_MODE_OFF) {
         lv_label_set_text_fmt(s_set, "%d", shown);
@@ -157,7 +170,8 @@ static void zone_refresh(uint32_t dirty)
     lv_color_t vc = dial_on ? C_COPPER : C_MUTED;
     lv_obj_set_style_text_color(s_set, vc, 0);
     lv_obj_set_style_text_color(s_set_deg, vc, 0);
-    lv_label_set_text(s_set_cap, frost ? "FROST" : mode == HM_MODE_OFF ? "OFF"
+    lv_label_set_text(s_set_cap, frost ? ((v.pend.frost || pending) ? "FROST" ELLIPSIS : "FROST")
+                                 : mode == HM_MODE_OFF ? "OFF"
                                  : (v.pend.set_temp || pending) ? "SETTING" ELLIPSIS : "SET");
     if (v.have && v.room_t10 != ZONE_T_ABSENT) {
         char t[16];
@@ -188,6 +202,15 @@ static void zone_refresh(uint32_t dirty)
     }
 
     /* Details */
+    const bool frost_edit = live && !err && !v.holiday_h && !hold && mode != HM_MODE_FROST;
+    if (frost_edit) {
+        lv_obj_add_flag(s_frost_row, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_remove_flag(s_frost_go, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_remove_flag(s_frost_row, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_flag(s_frost_go, LV_OBJ_FLAG_HIDDEN);
+    }
+    lv_obj_align(s_info_val[2], LV_ALIGN_RIGHT_MID, frost_edit ? -22 : 0, 0);
     if (!v.have) {
         info_set(0, "Stat", offline ? "Not answering" : "Waiting for a reading", offline ? C_FAULT : C_TEXT);
         snprintf(buf, sizeof buf, "%u", v.cfg.addr);
@@ -213,11 +236,13 @@ static void zone_refresh(uint32_t dirty)
             snprintf(buf, sizeof buf, "%u h %02u min left%s", hold / 60, hold % 60, v.pend.hold ? ELLIPSIS : "");
             info_set(2, "Hold", buf, C_COPPER);
         } else if (mode == HM_MODE_FROST) {
-            snprintf(buf, sizeof buf, "%u" DEG "%s", v.frost_temp, v.frost_enabled ? "" : ", protection off");
+            snprintf(buf, sizeof buf, "%u" DEG "%s%s", zone_view_shown_frost(&v),
+                     v.pend.frost ? ELLIPSIS : "", v.frost_enabled ? "" : ", protection off");
             info_set(2, "Frost", buf, C_TEXT);
         } else {
-            snprintf(buf, sizeof buf, "%u" DEG ", %s", v.frost_temp, v.frost_enabled ? "on" : "off");
-            info_set(2, "Frost protection", buf, C_TEXT);
+            snprintf(buf, sizeof buf, "%u" DEG "%s, %s", zone_view_shown_frost(&v),
+                     v.pend.frost ? ELLIPSIS : "", v.frost_enabled ? "on" : "off");
+            info_set(2, "Frost protection", buf, frost_edit ? C_COPPER : C_TEXT);
         }
         info_set(3, offline ? "Last heard" : "Last update", "", C_TEXT);
     }
@@ -318,8 +343,9 @@ static lv_obj_t *zone_create(void)
     lv_obj_set_width(s_plus, 88);
     lv_obj_set_style_text_font(ui_btn_label(s_plus), &hm_icon_28, 0);
     lv_obj_align(s_plus, LV_ALIGN_RIGHT_MID, 0, 0);
-    lv_obj_t *range = ui_label(steps, F_BODY, C_MUTED, "5 to 35" DEG ", whole degrees");
-    lv_obj_center(range);
+    s_range = ui_label(steps, F_BODY, C_MUTED, "5 to 35" DEG ", whole degrees");
+    lv_obj_center(s_range);
+    s_dial_frost = false;
 
     /* Right: mode, hold, details, lock and schedule */
     lv_obj_t *right = ui_col(body, GAP);
@@ -353,6 +379,16 @@ static lv_obj_t *zone_create(void)
         lv_obj_align(s_info_key[i], LV_ALIGN_LEFT_MID, 0, 0);
         s_info_val[i] = ui_label(r, F_CAP, C_TEXT, "");
         lv_obj_align(s_info_val[i], LV_ALIGN_RIGHT_MID, 0, 0);
+        if (i == 2) {
+            /* The frost row: tap it to set the frost temperature. A taller
+             * hit area than the row itself. */
+            s_frost_row = r;
+            lv_obj_set_ext_click_area(r, 14);
+            lv_obj_add_event_cb(r, frost_row_event, LV_EVENT_CLICKED, NULL);
+            s_frost_go = ui_label(r, &hm_icon_18, C_COPPER, HM_ICON_NEXT);
+            lv_obj_align(s_frost_go, LV_ALIGN_RIGHT_MID, 0, 0);
+            lv_obj_align(s_info_val[i], LV_ALIGN_RIGHT_MID, -22, 0);
+        }
     }
 
     lv_obj_t *bottom = ui_row(right, GAP);

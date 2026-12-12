@@ -121,6 +121,20 @@ static void test_pending(void)
     zone_view_from_stat(&st, 0, &v);
     CHECK_EQ(zone_view_shown_set(&v), 23);
     CHECK_EQ(v.set_temp, 21);
+
+    /* Frost temperature: the stat's value until a write is pending. */
+    memset(&v.pend, 0, sizeof v.pend);
+    CHECK_EQ(zone_view_shown_frost(&v), v.frost_temp);
+    CHECK(!zone_view_busy(&v));
+    v.pend.frost = true;
+    v.pend.frost_c = 15;
+    CHECK_EQ(zone_view_shown_frost(&v), 15);
+    CHECK(zone_view_busy(&v));
+    CHECK_EQ(zone_view_shown_set(&v), 21); /* the setpoint is not touched */
+    zone_view_from_stat(&st, 0, &v);
+    CHECK_EQ(zone_view_shown_frost(&v), 15);
+    v.pend.frost = false;
+    CHECK_EQ(zone_view_shown_frost(&v), v.frost_temp);
 }
 
 static void test_format(void)
