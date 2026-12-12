@@ -42,18 +42,18 @@ void ui_fmt_age(char *buf, size_t cap, uint32_t s)
     }
 }
 
-void ui_clock_text(char *buf, size_t cap, bool with_day)
+void ui_clock_text(char *buf, size_t cap, bool with_secs)
 {
     ui_sys_info_t si;
     ui_platform_sys_info(&si);
     if (!si.time_set) {
-        snprintf(buf, cap, "--:--");
+        snprintf(buf, cap, with_secs ? "--:--:--" : "--:--");
         return;
     }
     time_t now = time(NULL);
     struct tm tm;
     localtime_r(&now, &tm);
-    strftime(buf, cap, with_day ? "%a %H:%M" : "%H:%M", &tm);
+    strftime(buf, cap, with_secs ? "%H:%M:%S" : "%H:%M", &tm);
 }
 
 bool ui_now(const zone_view_t *v, int *wday, int *minute)

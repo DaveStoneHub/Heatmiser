@@ -155,7 +155,8 @@ void ui_report(zone_err_t e, const char *what);
 bool ui_zone(uint8_t addr, zone_view_t *v); /* zone_store_get */
 void ui_fmt_temp(char *buf, size_t cap, int16_t t10);
 void ui_fmt_age(char *buf, size_t cap, uint32_t s);
-void ui_clock_text(char *buf, size_t cap, bool with_day);
+/* "HH:MM", or "HH:MM:SS" with with_secs; dashes until the time is set. */
+void ui_clock_text(char *buf, size_t cap, bool with_secs);
 /* Today's weekday (1-7 = Mon-Sun) and minute of the day, from the bridge's
  * clock if set, else the stat's; false if neither is known. */
 bool ui_now(const zone_view_t *v, int *wday, int *minute);
