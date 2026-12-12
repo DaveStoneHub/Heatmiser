@@ -1,8 +1,8 @@
 /*
  * Firmware updates over Wi-Fi, with rollback.
  *
- * - Check: ask GitHub which release is the latest (CONFIG_HM_OTA_REPO) and
- *   compare its tag with the running version.
+ * - Check: ask GitHub's releases API which release is the latest
+ *   (CONFIG_HM_OTA_REPO) and compare its tag with the running version.
  * - Install: download that release's firmware file (CONFIG_HM_OTA_ASSET)
  *   over HTTPS, or any http:// or https:// URL given (a build served from a
  *   PC on the LAN, for the bench), into the other app slot, then restart.
