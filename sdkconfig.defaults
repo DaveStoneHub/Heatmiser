@@ -105,6 +105,10 @@ CONFIG_ESP_MATTER_MAX_DYNAMIC_ENDPOINT_COUNT=34
 # The bench console owns UART0; no CHIP shell. No soft AP either.
 CONFIG_ENABLE_CHIP_SHELL=n
 CONFIG_ENABLE_WIFI_AP=n
+# The web console (#48) takes four sockets (listener, its control socket and
+# two browsers) on top of Matter's and the update check's. A socket slot costs
+# a few dozen bytes; the connection itself is only paid for while open.
+CONFIG_LWIP_MAX_SOCKETS=14
 # Personal build: Matter test vendor ID and test attestation certificates.
 CONFIG_DEVICE_VENDOR_ID=0xFFF1
 CONFIG_DEVICE_PRODUCT_ID=0x8000

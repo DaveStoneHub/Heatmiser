@@ -11,11 +11,13 @@
  */
 #include <inttypes.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
 #include "bench.h"
 #include "esp_console.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "health.h"
@@ -23,11 +25,12 @@
 #include "net.h"
 #include "ota.h"
 #include "ui.h"
+#include "weblog.h"
 #include "zone_store.h"
 
 #define HEALTH_PERIOD_S 3600
 
-void health_print(void)
+size_t health_format(char *buf, size_t cap)
 {
     uint32_t list = zone_store_list();
     unsigned zones = 0, online = 0;
@@ -65,13 +68,40 @@ void health_print(void)
     matter_bridge_status(&ms);
     ota_status_t os;
     ota_status(&os);
-    printf("HMBRIDGE-HEALTH up_s=%" PRIu32 " fw=%s zones=%u online=%u offline=%s polls=%" PRIu32 " timeouts=%" PRIu32
+    int n = snprintf(buf, cap, "HMBRIDGE-HEALTH up_s=%" PRIu32 " fw=%s zones=%u online=%u offline=%s polls=%" PRIu32 " timeouts=%" PRIu32
            " crc=%" PRIu32 " bad=%" PRIu32 " wr_ok=%" PRIu32 " wr_fail=%" PRIu32 " clk_ok=%" PRIu32
            " clk_fail=%" PRIu32 " clk_auto=%" PRIu32 " clk_age_s=%ld time=%d wifi=%d wifi_drops=%u matter=%d"
-           " fabrics=%u ota=\"%s\" trial=%d\n",
+           " fabrics=%u ota=\"%s\" trial=%d",
            (uint32_t)(esp_timer_get_time() / 1000000), os.running, zones, online, offline[0] ? offline : "-", polls,
            timeouts, crc, bad, wr_ok, wr_fail, ck.ok, ck.failed, ck.auto_runs, clk_age, net_time_set(), ns.up,
            ns.disconnects, ms.running, ms.fabric_count, ota_state_str(os.state), os.on_trial);
+    return n < 0 ? 0 : (size_t)n < cap ? (size_t)n : cap - 1;
+}
+
+size_t health_heap_format(char *buf, size_t cap)
+{
+    int n = snprintf(buf, cap,
+                     "HMBRIDGE-HEAP int_free=%u int_big=%u int_min=%u dma_big=%u psram_free=%u psram_big=%u",
+                     (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                     (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+                     (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
+                     (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA),
+                     (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+                     (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
+    return n < 0 ? 0 : (size_t)n < cap ? (size_t)n : cap - 1;
+}
+
+void health_print(void)
+{
+    /* From the esp_timer task once an hour, whose stack is small: the line
+     * is built in PSRAM. */
+    char *line = heap_caps_malloc(HEALTH_LINE_MAX, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!line) {
+        return;
+    }
+    health_format(line, HEALTH_LINE_MAX);
+    weblog_printf("%s\n", line);
+    free(line);
 }
 
 static void health_tick(void *arg)

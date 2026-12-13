@@ -47,6 +47,7 @@
 #include <platform/CHIPDeviceLayer.h>
 
 #include "matter_map.h"
+#include "weblog.h"
 #include "zone_store.h"
 
 using namespace esp_matter;
@@ -558,7 +559,8 @@ void sync(uint32_t dirty)
 /* The Matter SDK's own ESP32 logger prints each line's header ("I (5230)
  * chip[EM]: ") with printf and only the text through esp_log, so a tag
  * turned down with esp_log_level_set() still leaves a bare header behind.
- * This prints the whole line only when the tag's level allows it. */
+ * This prints the whole line only when the tag's level allows it, and keeps a
+ * copy for the web console. */
 void chip_log(const char *module, uint8_t category, const char *msg, va_list args)
 {
     char tag[16];
@@ -582,9 +584,9 @@ void chip_log(const char *module, uint8_t category, const char *msg, va_list arg
     if (esp_log_level_get(tag) < lvl) {
         return;
     }
-    printf("%c (%lu) %s: ", c, (unsigned long)esp_log_timestamp(), tag);
-    vprintf(msg, args);
-    printf("\n");
+    weblog_printf("%c (%lu) %s: ", c, (unsigned long)esp_log_timestamp(), tag);
+    weblog_vprintf(msg, args);
+    weblog_printf("\n");
 }
 
 } // namespace

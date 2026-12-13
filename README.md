@@ -94,6 +94,24 @@ idf.py -p COM5 flash monitor
 The console is on UART0 at 115200, which is the board's USB-C port marked
 **UART**. Bus settings are under `idf.py menuconfig` → *Heatmiser RS485 bus*.
 
+### Web console
+
+For a unit that isn't on the bench, open `http://<bridge IP>/` from a browser
+on the same network (the IP is on the touchscreen's **System** screen, Wi-Fi
+line). It shows the last few minutes of the console log, live, and the current
+health line. It is read-only: there is no password, and nothing on it can
+change the bridge or run console commands.
+
+- `GET /log?from=N` returns log lines from byte offset `N` as text; the
+  `X-Log-Next` header gives the offset to ask for next.
+- `GET /health` returns the `HMBRIDGE-HEALTH` line, a `HMBRIDGE-HEAP` line
+  (internal, DMA and PSRAM free) and how much log history is kept.
+
+The log history covers ESP_LOG lines, the Matter SDK's log and the
+`HMBRIDGE-*` lines. Console command output goes only to the serial port.
+The history (64 KB) and the server's stack are in PSRAM; settings are under
+`idf.py menuconfig` → *Heatmiser web console*, where it can also be turned off.
+
 ## Releases and updates
 
 Tag a commit on main `vX.Y.Z` and push the tag: the Release workflow builds
