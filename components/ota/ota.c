@@ -18,6 +18,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "freertos/idf_additions.h"
 #include "ota_ver.h"
 #include "weblog.h"
 
@@ -34,10 +35,17 @@ static const char *TAG = "ota";
 
 static SemaphoreHandle_t s_mu;
 static ota_status_t s_st;
-static TaskHandle_t s_task;
+/* The check runs in a task of its own, made at the first check and kept:
+ * its stack (8 KB) and control block are in PSRAM. Internal RAM is often
+ * left with no free block of 8 KB (issue #55), so a stack there failed with
+ * "Out of memory". The check never writes flash, so the cache is never off
+ * while it runs. The download writes flash, so its task keeps its stack in
+ * internal RAM and is made only for the download (it restarts the bridge
+ * when it succeeds). */
+static TaskHandle_t s_checker;
+static bool s_busy;          /* a check or download is running */
 static char *s_url;          /* 512 bytes in PSRAM, from ota_init */
 #define URL_MAX 512
-static bool s_check_only;
 static ota_health_fn s_healthy;
 static esp_timer_handle_t s_verify;
 
@@ -310,26 +318,58 @@ static void do_install(void)
     esp_restart();
 }
 
-static void ota_task(void *arg)
+/* How deep the task's stack went: for sizing TASK_STACK. */
+static void stack_line(const char *task)
+{
+    weblog_printf("HMBRIDGE-OTA stack task=%s size=%u free_min=%u\n", task, (unsigned)TASK_STACK,
+                  (unsigned)uxTaskGetStackHighWaterMark(NULL));
+}
+
+static void done(void)
+{
+    lock();
+    s_busy = false;
+    unlock();
+}
+
+static void check_task(void *arg)
 {
     (void)arg;
-    if (s_check_only) {
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
         do_check();
-    } else {
-        do_install();
+        stack_line("check");
+        done();
     }
-    lock();
-    s_task = NULL;
-    unlock();
+}
+
+static void install_task(void *arg)
+{
+    (void)arg;
+    do_install(); /* restarts the bridge if it succeeds */
+    stack_line("install");
+    done();
     vTaskDelete(NULL);
+}
+
+/* Starting a task failed: say which RAM ran out, on the screen and in the log. */
+static void no_task(const char *what, const char *why)
+{
+    heap_line("failed");
+    weblog_printf("HMBRIDGE-OTA result=FAIL why=\"no RAM for the %s task\"\n", what);
+    lock();
+    s_busy = false;
+    s_st.state = OTA_FAILED;
+    snprintf(s_st.error, sizeof s_st.error, "%s", why);
+    unlock();
 }
 
 static esp_err_t start(bool check_only)
 {
     lock();
-    const bool busy = s_task != NULL || s_st.state == OTA_RESTARTING;
+    const bool busy = s_busy || s_st.state == OTA_RESTARTING;
     if (!busy) {
-        s_check_only = check_only;
+        s_busy = true;
         s_st.state = check_only ? OTA_CHECKING : OTA_DOWNLOADING;
         s_st.percent = 0;
         s_st.error[0] = '\0';
@@ -338,16 +378,22 @@ static esp_err_t start(bool check_only)
     if (busy) {
         return ESP_ERR_INVALID_STATE;
     }
-    TaskHandle_t t = NULL;
-    if (xTaskCreate(ota_task, "ota", TASK_STACK, NULL, 3, &t) != pdPASS) {
-        set_state(OTA_FAILED, "Out of memory");
+    if (check_only) {
+        /* Core 0, with Wi-Fi and lwIP; core 1 belongs to the screen. */
+        if (!s_checker &&
+            xTaskCreatePinnedToCoreWithCaps(check_task, "ota_check", TASK_STACK, NULL, 3, &s_checker, 0,
+                                            MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
+            s_checker = NULL;
+            no_task("check", "Out of memory (PSRAM)");
+            return ESP_ERR_NO_MEM;
+        }
+        xTaskNotifyGive(s_checker);
+        return ESP_OK;
+    }
+    if (xTaskCreate(install_task, "ota", TASK_STACK, NULL, 3, NULL) != pdPASS) {
+        no_task("download", "Out of memory: restart the bridge and try again");
         return ESP_ERR_NO_MEM;
     }
-    lock();
-    if (s_st.state == OTA_CHECKING || s_st.state == OTA_DOWNLOADING) {
-        s_task = t; /* unless it already finished */
-    }
-    unlock();
     return ESP_OK;
 }
 
@@ -363,7 +409,7 @@ esp_err_t ota_install(const char *url)
             return ESP_ERR_INVALID_ARG;
         }
         lock();
-        const bool busy = s_task != NULL;
+        const bool busy = s_busy;
         if (!busy) {
             snprintf(s_url, URL_MAX, "%s", url);
         }
@@ -373,7 +419,7 @@ esp_err_t ota_install(const char *url)
         }
     } else {
         lock();
-        const bool have = s_st.latest[0] && s_task == NULL;
+        const bool have = s_st.latest[0] && !s_busy;
         if (have) {
             snprintf(s_url, URL_MAX, GITHUB "%s/releases/download/%s/%s", CONFIG_HM_OTA_REPO, s_st.latest,
                      CONFIG_HM_OTA_ASSET);
