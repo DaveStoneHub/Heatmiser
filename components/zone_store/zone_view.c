@@ -528,6 +528,26 @@ int zone_hw_decode(const uint8_t *in, size_t len, zone_hw_saved_t *e, size_t cap
     return (int)n;
 }
 
+uint32_t zone_all_targets(const bool *used, const zone_view_t *v, int n, int *skipped)
+{
+    uint32_t mask = 0;
+    int skip = 0;
+    for (int i = 0; i < n && i < 32; i++) {
+        if (!used[i]) {
+            continue;
+        }
+        if (v[i].have && v[i].link == HM_LINK_ONLINE) {
+            mask |= 1u << i;
+        } else {
+            skip++;
+        }
+    }
+    if (skipped) {
+        *skipped = skip;
+    }
+    return mask;
+}
+
 const char *zone_err_str(zone_err_t e)
 {
     switch (e) {

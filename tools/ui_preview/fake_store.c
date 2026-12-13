@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "fake.h"
+#include "hm_write.h"
 #include "zone_store.h"
 
 static zone_view_t s_z[HM_SCHED_MAX_STATS];
@@ -287,6 +288,29 @@ static int online_count(void)
 }
 
 int zone_store_sync_clocks(void) { return online_count(); }
+
+int zone_store_frost_all(int c, zone_all_result_t *out)
+{
+    zone_all_result_t r = { 0 };
+    if (c < HM_FROST_TEMP_MIN || c > HM_FROST_TEMP_MAX) {
+        if (out) {
+            *out = r;
+        }
+        return -1;
+    }
+    uint32_t m = zone_all_targets(s_used, s_z, HM_SCHED_MAX_STATS, &r.offline);
+    for (int i = 0; i < HM_SCHED_MAX_STATS; i++) {
+        if (m & (1u << i)) {
+            s_z[i].frost_temp = (uint8_t)c;
+            s_dirty |= 1u << i;
+            r.sent++;
+        }
+    }
+    if (out) {
+        *out = r;
+    }
+    return r.sent;
+}
 
 int zone_store_holiday_all(unsigned hours)
 {

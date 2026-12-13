@@ -537,8 +537,54 @@ static void test_clock_sync(void)
     CHECK_EQ(zone_clock_due(&in), ZONE_CLOCK_NO);
 }
 
+/* A change for every zone (zone_store_frost_all, holiday): one write per
+ * online stat that has been read, the rest counted as skipped. */
+static void test_all_targets(void)
+{
+    static bool used[HM_SCHED_MAX_STATS];
+    static zone_view_t v[HM_SCHED_MAX_STATS];
+    memset(used, 0, sizeof used);
+    memset(v, 0, sizeof v);
+    int skipped = -1;
+    CHECK_EQ(zone_all_targets(used, v, HM_SCHED_MAX_STATS, &skipped), 0u);
+    CHECK_EQ(skipped, 0);
+
+    /* Twelve PRT-Ns at 1-12 and the PRT/HW-N at 13, all online and read. */
+    for (int i = 0; i < 13; i++) {
+        used[i] = true;
+        v[i].have = true;
+        v[i].link = HM_LINK_ONLINE;
+        v[i].is_prthw = i == 12;
+    }
+    CHECK_EQ(zone_all_targets(used, v, HM_SCHED_MAX_STATS, &skipped), 0x1FFFu);
+    CHECK_EQ(skipped, 0);
+
+    /* 4 offline, 7 not read since boot, 9 online but unread: skipped. */
+    v[3].link = HM_LINK_OFFLINE;
+    v[6].have = false;
+    v[8].have = false;
+    uint32_t m = zone_all_targets(used, v, HM_SCHED_MAX_STATS, &skipped);
+    CHECK_EQ(m, 0x1FFFu & ~((1u << 3) | (1u << 6) | (1u << 8)));
+    CHECK_EQ(__builtin_popcount(m), 10);
+    CHECK_EQ(skipped, 3);
+    CHECK(m & (1u << 12)); /* the PRT/HW-N gets it too */
+
+    /* An address not in the list never counts, whatever its view holds. */
+    used[0] = false;
+    m = zone_all_targets(used, v, HM_SCHED_MAX_STATS, &skipped);
+    CHECK(!(m & 1u));
+    CHECK_EQ(skipped, 3);
+
+    /* The last address, and NULL for the count. */
+    used[31] = true;
+    v[31].have = true;
+    v[31].link = HM_LINK_ONLINE;
+    CHECK(zone_all_targets(used, v, HM_SCHED_MAX_STATS, NULL) & 0x80000000u);
+}
+
 void test_zone_all(void)
 {
+    test_all_targets();
     test_clock_sync();
     test_setpoint_restore();
     test_hw_switch_plan();
