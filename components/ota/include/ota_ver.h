@@ -28,10 +28,19 @@ bool ota_ver_parse(const char *s, ota_ver_t *out);
  * release (v0.6.0-3-g...) is not offered that same release again. */
 bool ota_ver_newer(const char *latest, const char *running);
 
-/* The tag from a GitHub "releases/latest" redirect, e.g.
- * "https://github.com/o/r/releases/tag/v0.6.1" gives "v0.6.1". False if the
- * location is not a release tag (the repository has no release yet). */
-bool ota_tag_from_location(const char *location, char *tag, size_t cap);
+/* Finds "tag_name" in the JSON of GitHub's releases/latest API, fed in
+ * pieces as it arrives, so the check never holds the whole reply (about
+ * 8 KB). Feed each piece until it returns true; tag then holds the tag. */
+#define OTA_TAG_MAX 32
+typedef struct {
+    unsigned char state;  /* 0 the key, 1 the colon, 2 the opening quote, 3 the tag, 4 done, 5 bad */
+    unsigned char matched;
+    unsigned char len;
+    char tag[OTA_TAG_MAX];
+} ota_tag_scan_t;
+
+void ota_tag_scan_init(ota_tag_scan_t *s);
+bool ota_tag_scan_feed(ota_tag_scan_t *s, const char *data, size_t len);
 
 #ifdef __cplusplus
 }

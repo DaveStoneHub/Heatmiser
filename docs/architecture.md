@@ -131,7 +131,7 @@ desktop preview (`tools/ui_preview`).
 **Network, time and updates.** Matter owns the Wi-Fi driver once it runs;
 `net` attaches to it for status, SNTP and the timezone (UK by default), and
 falls back to its own station mode if Matter does not start. `ota` checks
-GitHub's `releases/latest` (or takes a LAN URL from `tools/ota_serve.py`),
+the latest release on GitHub's releases API (or takes a LAN URL from `tools/ota_serve.py`),
 downloads into the other 4 MB slot and restarts. The new firmware is on trial
 until a stat answers: from 90 s it is kept as soon as one has, and if none
 has by 300 s it rolls back.

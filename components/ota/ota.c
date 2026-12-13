@@ -4,7 +4,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 
 #include "esp_app_desc.h"
 #include "esp_crt_bundle.h"
@@ -13,6 +12,7 @@
 #include "esp_https_ota.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
+#include "esp_tls.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -72,59 +72,146 @@ static void fail(const char *why)
     set_state(OTA_FAILED, why);
 }
 
-/* ---- the check: where does releases/latest redirect to? ------------------- */
+/* ---- what went wrong, for the log ------------------------------------------ */
 
-static char *s_location;     /* the same */
+/* The TLS layer's own error, which esp_http_client's error codes hide: a
+ * failed read during the headers is only ESP_ERR_HTTP_FETCH_HEADER. */
+static esp_err_t s_tls_err;
+static int s_tls_code;
 
-static esp_err_t check_event(esp_http_client_event_t *e)
+static esp_err_t diag_event(esp_http_client_event_t *e)
 {
-    if (e->event_id == HTTP_EVENT_ON_HEADER && e->header_key && e->header_value &&
-        strcasecmp(e->header_key, "Location") == 0) {
-        snprintf(s_location, URL_MAX, "%s", e->header_value);
+    if ((e->event_id == HTTP_EVENT_ERROR || e->event_id == HTTP_EVENT_DISCONNECTED) && e->data) {
+        esp_err_t err;
+        int code = 0;
+        err = esp_tls_get_and_clear_last_error((esp_tls_error_handle_t)e->data, &code, NULL);
+        if (err != ESP_OK && s_tls_err == ESP_OK) {
+            s_tls_err = err;
+            s_tls_code = code;
+        }
     }
     return ESP_OK;
+}
+
+/* One line with the RAM a connection draws on, then and at its lowest since
+ * boot: internal RAM (sockets, Wi-Fi, the task's stack), the internal DMA RAM
+ * the AES engine needs, and PSRAM (TLS and HTTP buffers). */
+static void heap_line(const char *when)
+{
+    printf("HMBRIDGE-OTA heap when=%s int_free=%u int_big=%u int_min=%u dma_big=%u psram_free=%u psram_big=%u\n", when,
+           (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+           (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+           (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
+           (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA),
+           (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+           (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
+}
+
+/* A connection that failed: the reason on the screen, and the detail behind
+ * it (HTTP error, socket errno, TLS error and RAM) in the log. */
+static void fail_net(const char *what, esp_err_t err, int sock_errno)
+{
+    printf("HMBRIDGE-OTA net err=%s errno=%d tls=%s tls_code=-0x%04x\n", esp_err_to_name(err), sock_errno,
+           esp_err_to_name(s_tls_err), (unsigned)-s_tls_code);
+    heap_line("failed");
+    char why[80];
+    snprintf(why, sizeof why, "%s (%s)", what, esp_err_to_name(err));
+    fail(why);
+}
+
+/* ---- the check: the latest release, from GitHub's API ----------------------- */
+
+/* The API's reply has short headers (about 1.2 KB, where the github.com page
+ * sends 5.5 KB of browser headers that grow over time) and gives the tag as
+ * "tag_name" in its first 2 KB or so. The body is read in small pieces until
+ * the tag is found, and the rest is never fetched. */
+#define API              "https://api.github.com/repos/"
+#define CHECK_RX_BUF     2048
+#define CHECK_TX_BUF     1024
+#define CHECK_READ       256
+#define CHECK_BODY_MAX   (16 * 1024)
+
+/* Reads the body until the tag is found. Its own function, so the read
+ * buffer is not on the stack during the TLS handshake, its deepest point. */
+static bool __attribute__((noinline)) read_tag(esp_http_client_handle_t c, ota_tag_scan_t *scan)
+{
+    char buf[CHECK_READ];
+    int total = 0;
+    while (total < CHECK_BODY_MAX) {
+        const int n = esp_http_client_read(c, buf, sizeof buf);
+        if (n <= 0) {
+            return false;
+        }
+        total += n;
+        if (ota_tag_scan_feed(scan, buf, (size_t)n)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 static void do_check(void)
 {
     char url[160];
-    snprintf(url, sizeof url, GITHUB "%s/releases/latest", CONFIG_HM_OTA_REPO);
-    s_location[0] = '\0';
+    snprintf(url, sizeof url, API "%s/releases/latest", CONFIG_HM_OTA_REPO);
+    s_tls_err = ESP_OK;
+    s_tls_code = 0;
+    heap_line("check");
     esp_http_client_config_t hc = {
         .url = url,
-        .method = HTTP_METHOD_HEAD,
+        .method = HTTP_METHOD_GET,
         .timeout_ms = TIMEOUT_MS,
         .disable_auto_redirect = true,
         .crt_bundle_attach = esp_crt_bundle_attach,
-        .event_handler = check_event,
-        .buffer_size = HTTP_RX_BUF,
-        .buffer_size_tx = HTTP_TX_BUF,
+        .event_handler = diag_event,
+        .user_agent = "heatmiser-bridge", /* the API refuses a request without one */
+        .buffer_size = CHECK_RX_BUF,
+        .buffer_size_tx = CHECK_TX_BUF,
     };
     esp_http_client_handle_t c = esp_http_client_init(&hc);
     if (!c) {
+        heap_line("failed");
         fail("Could not start the HTTP client");
         return;
     }
-    esp_err_t err = esp_http_client_perform(c);
-    int status = esp_http_client_get_status_code(c);
-    esp_http_client_cleanup(c);
+    esp_http_client_set_header(c, "Accept", "application/vnd.github+json");
+    esp_http_client_set_header(c, "X-GitHub-Api-Version", "2022-11-28");
+
+    esp_err_t err = esp_http_client_open(c, 0);
     if (err != ESP_OK) {
-        char why[80];
-        snprintf(why, sizeof why, "Could not reach GitHub (%s)", esp_err_to_name(err));
-        fail(why);
+        const int en = esp_http_client_get_errno(c);
+        esp_http_client_cleanup(c);
+        fail_net("Could not reach GitHub", err, en);
         return;
     }
-    char tag[32];
-    if (status / 100 != 3 || !ota_tag_from_location(s_location, tag, sizeof tag)) {
+    const int64_t hdr = esp_http_client_fetch_headers(c);
+    if (hdr < 0) {
+        const int en = esp_http_client_get_errno(c);
+        esp_http_client_cleanup(c);
+        fail_net("No answer from GitHub", hdr == -ESP_ERR_HTTP_EAGAIN ? ESP_ERR_TIMEOUT : ESP_ERR_HTTP_FETCH_HEADER, en);
+        return;
+    }
+    const int status = esp_http_client_get_status_code(c);
+    ota_tag_scan_t scan;
+    ota_tag_scan_init(&scan);
+    const bool found = status == 200 && read_tag(c, &scan);
+    esp_http_client_cleanup(c); /* closes without reading the rest */
+
+    if (!found) {
         char why[80];
         if (status == 404) {
-            snprintf(why, sizeof why, "Repository not found (is it public?)");
+            snprintf(why, sizeof why, "No release found (is the repository public?)");
+        } else if (status == 403 || status == 429) {
+            snprintf(why, sizeof why, "GitHub is limiting requests: try again in an hour");
+        } else if (status == 200) {
+            snprintf(why, sizeof why, "GitHub's reply had no release tag");
         } else {
-            snprintf(why, sizeof why, "No release published yet (HTTP %d)", status);
+            snprintf(why, sizeof why, "GitHub answered HTTP %d", status);
         }
         fail(why);
         return;
     }
+    const char *tag = scan.tag;
     lock();
     snprintf(s_st.latest, sizeof s_st.latest, "%s", tag);
     const bool newer = ota_ver_newer(tag, s_st.running);
@@ -146,10 +233,14 @@ static void do_install(void)
     s_st.percent = 0;
     s_st.error[0] = '\0';
     unlock();
+    s_tls_err = ESP_OK;
+    s_tls_code = 0;
+    heap_line("install");
     esp_http_client_config_t hc = {
         .url = s_url,
         .timeout_ms = TIMEOUT_MS,
         .keep_alive_enable = true,
+        .event_handler = diag_event,
         .buffer_size = HTTP_RX_BUF,
         .buffer_size_tx = HTTP_TX_BUF,
     };
@@ -160,9 +251,7 @@ static void do_install(void)
     esp_https_ota_handle_t h = NULL;
     esp_err_t err = esp_https_ota_begin(&oc, &h);
     if (err != ESP_OK) {
-        char why[80];
-        snprintf(why, sizeof why, "Download did not start (%s)", esp_err_to_name(err));
-        fail(why);
+        fail_net("Download did not start", err, 0);
         return;
     }
     esp_app_desc_t nd;
@@ -196,9 +285,7 @@ static void do_install(void)
     }
     if (err != ESP_OK || !esp_https_ota_is_complete_data_received(h)) {
         esp_https_ota_abort(h);
-        char why[80];
-        snprintf(why, sizeof why, "Download failed (%s)", esp_err_to_name(err));
-        fail(why);
+        fail_net("Download failed", err, 0);
         return;
     }
     err = esp_https_ota_finish(h); /* checks the image and sets it to boot */
@@ -333,14 +420,13 @@ static void verify_tick(void *arg)
 esp_err_t ota_init(ota_health_fn healthy)
 {
     s_mu = xSemaphoreCreateMutex();
-    s_url = heap_caps_calloc(2, URL_MAX, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    s_url = heap_caps_calloc(1, URL_MAX, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!s_url) {
-        s_url = calloc(2, URL_MAX);
+        s_url = calloc(1, URL_MAX);
     }
     if (!s_mu || !s_url) {
         return ESP_ERR_NO_MEM;
     }
-    s_location = s_url + URL_MAX;
     s_healthy = healthy;
     snprintf(s_st.running, sizeof s_st.running, "%.31s", esp_app_get_description()->version);
     s_st.percent = -1;
