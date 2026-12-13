@@ -7,6 +7,8 @@ touchscreen and to Matter controllers as thermostats.
 The design is in the project's *Heatmiser Matter Bridge System Design* doc; the
 wire protocol is Heatmiser's V3.9 RS485 protocol document. How the firmware
 is put together as built is in [docs/architecture.md](docs/architecture.md).
+How to read the log of failed bus frames is in
+[docs/bad-replies.md](docs/bad-replies.md).
 
 ## Status: milestone 6 done, every build step in the design complete
 

@@ -39,6 +39,38 @@ static void print_t10(uint16_t t)
 
 /* ---- poll ----------------------------------------------------------------- */
 
+/* Failed frames per stat by reason, since boot or 'poll bad clear' (issue #28). */
+static void print_bad(void)
+{
+    uint32_t list = hm_poller_list();
+    printf("Failed frames by reason (retries included), since boot or 'poll bad clear':\n");
+    printf("addr model   polls  total");
+    for (int r = 0; r < HM_BADRX_REASONS; r++) {
+        printf(" %s", hm_badrx_reason_str((hm_badrx_reason_t)r));
+    }
+    printf("  late joined uart_err max_gap_ms\n");
+    bool any = false;
+    for (uint8_t a = 1; a <= 32; a++) {
+        hm_badrx_t b;
+        if (!(list & (1u << (a - 1))) || !hm_poller_badrx(a, &b) || !hm_poller_get(a, &s_st)) {
+            continue;
+        }
+        any = true;
+        uint8_t model = s_st.have_dcb ? s_st.dcb[HM_IDX_MODEL] : 0xFF;
+        printf("%4u %-7s %6" PRIu32 " %6" PRIu32, a, model == 0xFF ? "?" : hm_model_str(model),
+               s_st.cnt.polls, b.total);
+        for (int r = 0; r < HM_BADRX_REASONS; r++) {
+            printf(" %*" PRIu32, (int)strlen(hm_badrx_reason_str((hm_badrx_reason_t)r)), b.n[r]);
+        }
+        printf("  %4" PRIu32 " %6" PRIu32 " %8" PRIu32 " %10.1f\n", b.late, b.joined_ok, b.uart_errors,
+               b.max_gap_us / 1000.0);
+    }
+    if (!any) {
+        printf("No stats added.\n");
+    }
+    printf("Each failure also logs one HMBRIDGE-BADRX line with its bytes.\n");
+}
+
 static void print_status(void)
 {
     uint32_t list = hm_poller_list();
@@ -119,9 +151,16 @@ static int cmd_poll(int argc, char **argv)
         print_status();
     } else if (strcmp(sub, "log") == 0 && argc > 2) {
         hm_poller_log_events(strcmp(argv[2], "on") == 0);
+    } else if (strcmp(sub, "bad") == 0) {
+        if (argc > 2 && strcmp(argv[2], "clear") == 0) {
+            hm_poller_clear_counters(0);
+            printf("Bus counters and failed-frame tallies cleared for every stat.\n");
+        } else {
+            print_bad();
+        }
     } else {
         printf("usage: poll [status] | start [interval_s] | stop | scan | add <addr>... |\n"
-               "       remove <addr> | log on|off\n");
+               "       remove <addr> | log on|off | bad [clear]\n");
         return 1;
     }
     return 0;
@@ -363,8 +402,9 @@ void poll_register_commands(void)
 {
     const esp_console_cmd_t cmds[] = {
         { .command = "poll", .help = "Poller: status (default), start [interval_s], stop, scan, "
-                                     "add <addr>..., remove <addr>, log on|off",
-          .hint = "[status|start|stop|scan|add|remove|log]", .func = cmd_poll },
+                                     "add <addr>..., remove <addr>, log on|off, bad [clear] "
+                                     "(failed frames per stat by reason)",
+          .hint = "[status|start|stop|scan|add|remove|log|bad]", .func = cmd_poll },
         { .command = "set", .help = "Write through the poller's queue and confirm by read-back: "
                                     "temp, frost, mode heat|frost|off, lock, hold, holiday, hw, floor",
           .hint = "<addr> <what> <value>", .func = cmd_set },

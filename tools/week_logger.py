@@ -14,7 +14,9 @@ a summary and a verdict. The gate fails on:
   - the bridge losing the time (time=0 after it had it).
 
 Stats offline, failed writes, Wi-Fi drops and Matter controllers are
-reported for you to judge.
+reported for you to judge, and so are the HMBRIDGE-BADRX lines (one per
+failed bus frame, from v0.6.1): per stat, by reason, with what the late
+tails and timings say about the cause.
 
 If Windows drops the USB serial port (sleep, a USB power saving or a driver
 reset), the logger notes it, waits for the port to come back and carries on.
@@ -38,6 +40,7 @@ import sys
 import time
 
 KV = re.compile(r'(\w+)=("[^"]*"|\S+)')
+ANSI = re.compile(r'\x1b\[[0-9;]*m')
 STALL_S = 2.5 * 3600
 POKE_S = 65 * 60          # silent this long: reopen the port and ask for health
 CLOCK_MAX_AGE_S = 26 * 3600
@@ -77,6 +80,7 @@ class Tracker:
         self.last_up = None
         self.marker = False       # a LOGGER line since the last health line
         self.warned = False
+        self.bad = {}             # addr -> BadStat, from HMBRIDGE-BADRX lines
 
     def feed(self, line, now):
         if self.t0 is None:
@@ -96,6 +100,11 @@ class Tracker:
         if line.startswith('HMBRIDGE-OTA') and ' rollback ' in f' {line} ':
             self.rollbacks.append(now)
             return 'ROLLBACK'
+        if line.startswith('HMBRIDGE-BADRX'):
+            d = kv(ANSI.sub('', line))
+            a = num(d, 'addr')
+            self.bad.setdefault(a, BadStat(a)).add(d)
+            return 'BADRX'
         if 'notice:' in line:
             self.notices += 1
             return 'NOTICE'
@@ -177,6 +186,17 @@ class Tracker:
             print('Stats offline (health lines):', ', '.join(f'stat {a}: {n}' for a, n in
                                                           sorted(self.offline_hours.items(), key=lambda x: int(x[0]))))
         print(f'Notices: {self.notices}')
+        if self.bad:
+            lines = sum(b.total for b in self.bad.values())
+            frames = sum(b.total - b.reasons.get('timeout', 0) for b in self.bad.values())
+            print(f'Failed frames logged (HMBRIDGE-BADRX): {lines}, {frames} of them not timeouts')
+            if self.last and self.first:
+                grew = sum(num(self.last, k) - num(self.first, k) for k in ('crc', 'bad'))
+                print(f'  crc + bad grew by {grew} over the log (fewer lines than that: some were '
+                      'lost in logger gaps or came before the first health line)')
+            for a in sorted(self.bad):
+                for row in self.bad[a].report():
+                    print('  ' + row)
         if self.gaps:
             print(f'Logger gaps (port lost, not counted as stalls): {len(self.gaps)}, '
                   f'{sum(g for _, g in self.gaps) / 3600:.1f} h in all')
@@ -189,6 +209,78 @@ class Tracker:
             ok = False
         print('GATE:', 'PASS' if ok else 'FAIL')
         return 0 if ok else 1
+
+
+class BadStat:
+    """HMBRIDGE-BADRX lines for one stat."""
+    def __init__(self, addr):
+        self.addr = addr
+        self.name = ''
+        self.model = '?'
+        self.total = 0
+        self.reasons = {}
+        self.ops = {}
+        self.late = 0
+        self.joined_ok = 0
+        self.uart_err = 0
+        self.cut_at = {}          # got= for short replies: where they stopped
+        self.max_gap_us = 0
+        self.diffs = []           # data bytes differing from the last good DCB
+        self.retry_failed = 0     # failures on a retry (the first try failed too)
+
+    def add(self, d):
+        self.total += 1
+        self.name = d.get('name', self.name)
+        self.model = d.get('model', self.model)
+        r = d.get('reason', '?')
+        self.reasons[r] = self.reasons.get(r, 0) + 1
+        op = d.get('op', '?')
+        self.ops[op] = self.ops.get(op, 0) + 1
+        if num(d, 'late'):
+            self.late += 1
+        if d.get('joined') == 'ok':
+            self.joined_ok += 1
+        self.uart_err += num(d, 'uart_err')
+        if r == 'short':
+            g = num(d, 'got')
+            self.cut_at[g] = self.cut_at.get(g, 0) + 1
+        gap = d.get('max_gap_us', '0').split('@')[0]
+        self.max_gap_us = max(self.max_gap_us, int(gap) if gap.isdigit() else 0)
+        if 'diff' in d:
+            self.diffs.append(d['diff'])
+        if d.get('try', '1/1').split('/')[0] != '1':
+            self.retry_failed += 1
+
+    def hints(self):
+        """Plain reading of the pattern. Not proof, a pointer."""
+        out = []
+        n = self.total - self.reasons.get('timeout', 0)
+        if not n:
+            return out
+        if self.joined_ok >= 0.8 * n:
+            out.append('most replies were whole once the late tail is added: the stat paused '
+                       'mid-reply and the bridge gave up early (timing or the model, not noise)')
+        if self.uart_err:
+            out.append(f'{self.uart_err} UART framing/parity errors: points at the wiring or termination')
+        if self.cut_at:
+            top, k = max(self.cut_at.items(), key=lambda x: x[1])
+            if k >= 0.5 * sum(self.cut_at.values()) and sum(self.cut_at.values()) >= 3:
+                out.append(f'short replies mostly stop at byte {top} ({k} times): a fixed place in the '
+                           'frame suggests the stat, not random noise')
+            elif len(self.cut_at) >= 3:
+                out.append('short replies stop at scattered places: more like noise or a loose joint')
+        return out
+
+    def report(self):
+        reasons = ', '.join(f'{r} {k}' for r, k in sorted(self.reasons.items(), key=lambda x: -x[1]))
+        rows = [f'stat {self.addr} "{self.name}" {self.model}: {self.total} ({reasons})',
+                f'  late tail {self.late}, whole with it {self.joined_ok}, uart errors {self.uart_err}, '
+                f'longest gap in a reply {self.max_gap_us / 1000:.1f} ms, failed on retry {self.retry_failed}']
+        if self.cut_at:
+            cuts = ', '.join(f'{g}x{k}' for g, k in sorted(self.cut_at.items(), key=lambda x: -x[1])[:6])
+            rows.append(f'  short replies stopped at (bytes x times): {cuts}')
+        rows += [f'  -> {h}' for h in self.hints()]
+        return rows
 
 
 def strip(raw):
@@ -398,6 +490,16 @@ def self_test():
     assert t.ok(), 'clk_age_s=-1 right after a write is not overdue'
     assert strip('\x1b[0Khm> HMBRIDGE-HEALTH up_s=1').startswith('HMBRIDGE-HEALTH')
     assert strip('2026-11-24T08:10:10.000 | I (1) x: y HMBRIDGE-HEALTH up_s=1') == 'HMBRIDGE-HEALTH up_s=1'
+    t = Tracker()
+    t.feed(good.format(up=3600, p=0, c=0, age=60), t0)
+    for i in range(4):
+        t.feed('HMBRIDGE-BADRX addr=4 name="Kitchen" model=PRT/HW op=poll try=1/2 reason=short got=213 '
+               'want=304 late=91 joined=ok max_gap_us=400@208 uart_err=0 rx[213]=81.30\x1b[0m', t0 + i)
+    t.feed('HMBRIDGE-BADRX addr=7 name="Lounge" model=PRT op=poll try=2/2 reason=timeout got=0', t0 + 9)
+    assert t.bad[4].total == 4 and t.bad[4].joined_ok == 4 and t.bad[4].cut_at == {213: 4}
+    assert t.bad[4].name == 'Kitchen' and t.bad[7].retry_failed == 1
+    assert any('paused' in h for h in t.bad[4].hints())
+    assert strip('\x1b[0;33mW (12) hm_poll: HMBRIDGE-BADRX addr=4').startswith('HMBRIDGE-BADRX')
     print('self-test passed')
     return 0
 

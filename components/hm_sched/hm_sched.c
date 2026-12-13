@@ -267,16 +267,29 @@ size_t hm_sched_queue_len(hm_sched_t *s)
 
 /* ---- bus slots ---------------------------------------------------------- */
 
-static void count_fail(hm_sched_t *s, uint8_t stat, hm_xfer_t r)
+static void count_fail(hm_sched_t *s, uint8_t stat, hm_xfer_t r, const char *op,
+                       unsigned attempt, unsigned tries, const char *why)
 {
+    hm_fail_t f = {
+        .stat = stat, .r = r, .op = op, .why = why, .model = 0xFF,
+        .attempt = (uint8_t)(attempt > 255 ? 255 : attempt),
+        .tries = (uint8_t)(tries > 255 ? 255 : tries),
+    };
     lock(s);
     hm_stat_t *st = stat_of(s, stat);
     if (st) {
         if (r == HM_XFER_TIMEOUT) st->cnt.timeouts++;
         else if (r == HM_XFER_CRC) st->cnt.crc++;
         else st->cnt.bad++;
+        if (st->have_dcb) {
+            f.model = st->dcb[HM_IDX_MODEL];
+            f.dcb_len = st->dcb_len;
+        }
     }
     unlock(s);
+    if (s->io.fail) {
+        s->io.fail(s->io.ctx, &f);
+    }
 }
 
 static bool dcb_reply_ok(const hm_reply_t *r)
@@ -290,7 +303,8 @@ static bool dcb_reply_ok(const hm_reply_t *r)
 }
 
 /* Full DCB read with retries. On success, the DCB is in buf. */
-static hm_xfer_t read_dcb(hm_sched_t *s, uint8_t stat, uint8_t *buf, uint16_t *len)
+static hm_xfer_t read_dcb(hm_sched_t *s, uint8_t stat, uint8_t *buf, uint16_t *len,
+                          const char *op)
 {
     uint8_t req[HM_READ_REQ_LEN];
     hm_xfer_t r = HM_XFER_BAD;
@@ -301,15 +315,17 @@ static hm_xfer_t read_dcb(hm_sched_t *s, uint8_t stat, uint8_t *buf, uint16_t *l
         hm_reply_t rep;
         memset(&rep, 0, sizeof rep);
         r = s->io.xfer(s->io.ctx, req, sizeof req, stat, s->cfg.read_timeout_ms, &rep);
+        const char *why = NULL;
         if (r == HM_XFER_OK && !dcb_reply_ok(&rep)) {
             r = HM_XFER_BAD;
+            why = "not a whole DCB";
         }
         if (r == HM_XFER_OK) {
             memcpy(buf, rep.data, rep.count);
             *len = rep.count;
             return r;
         }
-        count_fail(s, stat, r);
+        count_fail(s, stat, r, op, attempt + 1, s->cfg.read_retries + 1u, why);
     }
     return r;
 }
@@ -370,12 +386,15 @@ static void do_write(hm_sched_t *s, hm_wq_entry_t e, evbuf_t *b)
     memset(&rep, 0, sizeof rep);
     hm_xfer_t r = n ? s->io.xfer(s->io.ctx, req, n, e.stat, s->cfg.write_timeout_ms, &rep)
                     : HM_XFER_BAD;
+    const char *why = NULL;
     if (r == HM_XFER_OK && rep.func != HM_FUNC_WRITE) {
         r = HM_XFER_BAD;
+        why = "not a write ack";
     }
     if (r != HM_XFER_OK) {
-        count_fail(s, e.stat, r);
-    } else if (read_dcb(s, e.stat, dcb, &len) != HM_XFER_OK) {
+        count_fail(s, e.stat, r, "write", e.attempts + 1u, s->cfg.write_retries + 1u,
+                   n ? why : "write not built");
+    } else if (read_dcb(s, e.stat, dcb, &len, "readback") != HM_XFER_OK) {
         outcome = HM_WDONE_NO_READBACK;
     } else {
         have_dcb = true;
@@ -422,7 +441,7 @@ static void do_poll(hm_sched_t *s, uint8_t stat, uint32_t t0, evbuf_t *b)
 {
     static uint8_t dcb[HM_DCB_MAX_LEN];
     uint16_t len = 0;
-    hm_xfer_t r = read_dcb(s, stat, dcb, &len);
+    hm_xfer_t r = read_dcb(s, stat, dcb, &len, "poll");
     uint32_t t = now(s);
     lock(s);
     hm_stat_t *st = stat_of(s, stat);
