@@ -84,7 +84,7 @@ static const char PAGE[] =
     "boot=b;from=r.headers.get('X-Log-Next')||from;"
     "for(const l of t.split('\\n'))if(l)add(l,kind(l));"
     "if($('f').checked)window.scrollTo(0,document.body.scrollHeight);"
-    "if(r.headers.get('X-Log-More')!=='1')break}"
+    "if(r.headers.get('X-Log-More')!=='1')break;await new Promise(z=>setTimeout(z,150))}"
     "$('st').textContent='live'}catch(e){$('st').textContent='no reply from the bridge'}}"
     "setTimeout(poll,2000)}"
     "async function health(){try{const r=await fetch('/health',{cache:'no-store'});"
@@ -178,6 +178,10 @@ esp_err_t web_console_start(void)
     cfg.task_caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT; /* the stack, not internal RAM */
     cfg.stack_size = 6144;
     cfg.task_priority = 2; /* below the bus, the screen and Matter */
+    /* Core 0, with Wi-Fi and lwIP. Core 1 belongs to the screen: the RGB
+     * panel's bounce-buffer interrupt and LVGL. Unpinned, the server could
+     * run there and hold that interrupt off while it built a reply. */
+    cfg.core_id = 0;
     cfg.max_open_sockets = 2;
     cfg.backlog_conn = 2;
     cfg.max_uri_handlers = 4;

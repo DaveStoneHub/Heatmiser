@@ -78,16 +78,21 @@ size_t health_format(char *buf, size_t cap)
     return n < 0 ? 0 : (size_t)n < cap ? (size_t)n : cap - 1;
 }
 
+/* No largest-block figure for PSRAM: finding it walks every block of the
+ * 8 MB heap with the heap's spinlock held, which keeps interrupts off long
+ * enough to starve the screen's bounce buffers (torn and flickering lines
+ * each time the web console asked for this line). The lowest free PSRAM is
+ * a counter and costs nothing. The internal heap is small and quick to walk. */
 size_t health_heap_format(char *buf, size_t cap)
 {
     int n = snprintf(buf, cap,
-                     "HMBRIDGE-HEAP int_free=%u int_big=%u int_min=%u dma_big=%u psram_free=%u psram_big=%u",
+                     "HMBRIDGE-HEAP int_free=%u int_big=%u int_min=%u dma_big=%u psram_free=%u psram_min=%u",
                      (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                      (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
                      (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
                      (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA),
                      (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
-                     (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
+                     (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_SPIRAM));
     return n < 0 ? 0 : (size_t)n < cap ? (size_t)n : cap - 1;
 }
 
