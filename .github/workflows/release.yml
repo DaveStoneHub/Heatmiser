@@ -67,11 +67,17 @@ jobs:
           # offer the same release again.
           ver=$(python -c "import json;print(json.load(open('build/project_description.json'))['project_version'])")
           test "$ver" = "$GITHUB_REF_NAME" || { echo "::error::Built version $ver, tag $GITHUB_REF_NAME"; exit 1; }
-          cd build && sha256sum heatmiser_bridge.bin > heatmiser_bridge.bin.sha256
+          # A full image for a new board: bootloader, partition table,
+          # otadata and the app, written at 0x0 in one go.
+          idf.py merge-bin -o heatmiser_bridge_full.bin
+          cd build && sha256sum heatmiser_bridge.bin heatmiser_bridge_full.bin > SHA256SUMS
+          sha256sum heatmiser_bridge.bin > heatmiser_bridge.bin.sha256
       - name: Publish
         uses: softprops/action-gh-release@v2
         with:
           files: |
             build/heatmiser_bridge.bin
             build/heatmiser_bridge.bin.sha256
+            build/heatmiser_bridge_full.bin
+            build/SHA256SUMS
           generate_release_notes: true

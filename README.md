@@ -119,9 +119,20 @@ The history (64 KB) and the server's stack are in PSRAM; settings are under
 
 Tag a commit on main `vX.Y.Z` and push the tag: the Release workflow builds
 it on the self-hosted runner, versioned as the tag, and publishes
-`heatmiser_bridge.bin`. A bridge finds it with **Check for update** on the
+`heatmiser_bridge.bin` (the app image, for updates), `heatmiser_bridge_full.bin`
+(bootloader, partition table and app, for a new board) and their checksums. A bridge finds it with **Check for update** on the
 System screen (or `ota check`) and installs it over Wi-Fi. A new firmware is
 kept once a stat answers; otherwise the bridge goes back to the one before.
+To flash a new board without building, write the full image at 0x0 over
+the **UART** port (it overwrites the saved settings, so it's for a new board
+or a fresh start; `esptool --chip esp32s3 -p COM5 erase-flash` first clears
+the history and Matter pairings too):
+
+```
+esptool --chip esp32s3 -p COM5 -b 460800 write-flash 0x0 heatmiser_bridge_full.bin
+```
+
+Then join Wi-Fi on the console with `wifi join <ssid> <password>`.
 To try a build before releasing it, run `python tools/ota_serve.py` on the
 PC and `ota install http://<pc>:8070/heatmiser_bridge.bin` on the bridge.
 
