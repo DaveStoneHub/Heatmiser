@@ -43,6 +43,10 @@ CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y
 CONFIG_LCD_RGB_ISR_IRAM_SAFE=y
 CONFIG_LCD_RGB_RESTART_IN_VSYNC=y
 
+# LittleFS on the storage partition (room temperature history): its caches
+# and file buffers in PSRAM, like everything else that can be.
+CONFIG_LITTLEFS_MALLOC_STRATEGY_SPIRAM_PREFER=y
+
 # LVGL 9 (fonts and settings mirrored in tools/ui_preview/lv_conf.h)
 CONFIG_LV_COLOR_DEPTH_16=y
 # LVGL allocates from PSRAM (components/board/lv_mem_psram.c)

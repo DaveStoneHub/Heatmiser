@@ -16,6 +16,7 @@
 #include "esp_random.h"
 #include "ota.h"
 #include "ui.h"
+#include "zone_store.h"
 
 void ui_platform_sys_info(ui_sys_info_t *o)
 {
@@ -100,6 +101,7 @@ void ui_platform_factory_reset(void)
 {
     ESP_LOGW("ui", "factory reset from the screen");
     board_backlight(false);
+    zone_store_hist_clear(0); /* the room temperature history files too */
     nvs_flash_deinit();
     nvs_flash_erase();
     esp_restart();

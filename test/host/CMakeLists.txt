@@ -13,9 +13,10 @@ set(MATTER ${CMAKE_CURRENT_SOURCE_DIR}/../../components/matter_bridge)
 set(OTA ${CMAKE_CURRENT_SOURCE_DIR}/../../components/ota)
 set(WEBLOG ${CMAKE_CURRENT_SOURCE_DIR}/../../components/weblog)
 
-add_executable(hm_tests test_main.c test_write.c test_sched.c test_zone.c test_matter.c test_ota.c test_weblog.c
+add_executable(hm_tests test_main.c test_write.c test_sched.c test_zone.c test_matter.c test_ota.c test_hist.c
+               test_weblog.c
                ${PROTO}/hm_crc.c ${PROTO}/hm_frame.c ${PROTO}/hm_dcb.c ${PROTO}/hm_write.c
-               ${SCHED}/hm_sched.c ${ZONE}/zone_view.c ${MATTER}/matter_map.c ${OTA}/ota_ver.c
+               ${SCHED}/hm_sched.c ${ZONE}/zone_view.c ${ZONE}/zone_hist.c ${MATTER}/matter_map.c ${OTA}/ota_ver.c
                ${WEBLOG}/weblog_ring.c)
 target_include_directories(hm_tests PRIVATE ${PROTO}/include ${SCHED}/include ${ZONE}/include ${MATTER} ${OTA}/include
                            ${WEBLOG}/include)

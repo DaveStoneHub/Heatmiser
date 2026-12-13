@@ -21,6 +21,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "zone_hist.h"
 #include "zone_view.h"
 
 #ifdef __cplusplus
@@ -160,6 +161,45 @@ zone_err_t zone_store_set_poll_interval(uint32_t ms);
 #define ZONE_MASTER_MIN 0x81
 #define ZONE_MASTER_MAX 0xA0
 zone_err_t zone_store_set_master(uint8_t addr);
+
+/* ---- room temperature history (zone_hist.h) ---------------------------------
+ * Built from the polls the bus makes anyway: no extra traffic. Every zone
+ * keeps 24 hours of 5-minute averages and 30 days of hourly min/avg/max in
+ * PSRAM. Once SNTP has set the clock the history is kept against the wall
+ * clock and saved to the storage partition (LittleFS), each zone's file once
+ * an hour, and read back after a restart. Before the clock is set it is kept
+ * against the time since boot and not saved. */
+
+typedef struct {
+    bool     wall;               /* times are UTC; false: seconds since boot (plus a constant) */
+    uint32_t now;                /* the time the series ends at, in that base */
+} zone_hist_info_t;
+
+/* The last n 5-minute samples (n at most ZH_DAY_N) or hours (at most
+ * ZH_HOUR_N), oldest first; the last is the one in progress. False if addr
+ * is not configured. */
+bool zone_store_hist_day(uint8_t addr, zh_sample_t *out, size_t n, zone_hist_info_t *info);
+bool zone_store_hist_hours(uint8_t addr, zh_hour_t *out, size_t n, zone_hist_info_t *info);
+
+/* Changes whenever any zone closes a 5-minute slot (or history is cleared),
+ * so a graph knows to redraw. */
+uint32_t zone_store_hist_version(void);
+
+/* Forget one zone's history (0 = every zone), in memory and on flash. */
+void zone_store_hist_clear(uint8_t addr);
+
+typedef struct {
+    bool     mounted;            /* the storage partition is in use */
+    bool     wall;               /* the clock is set, so history is being saved */
+    uint32_t saves, save_errors; /* files written since boot */
+    uint32_t loaded;             /* zones whose saved history was read at the clock sync */
+    uint32_t fs_total, fs_used;  /* bytes */
+} zone_hist_status_t;
+void zone_store_hist_status(zone_hist_status_t *out);
+
+/* Write every zone's file now (the console, before a planned restart).
+ * Returns how many were written, -1 if not possible yet. */
+int zone_store_hist_save_all(void);
 
 /* Messages for the user: a failed write, a scan result. Returns false when
  * there are none. */

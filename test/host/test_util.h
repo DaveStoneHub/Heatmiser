@@ -22,3 +22,4 @@ void test_zone_all(void);
 void test_matter_all(void);
 void test_ota_all(void);
 void test_weblog_all(void);
+void test_hist_all(void);
