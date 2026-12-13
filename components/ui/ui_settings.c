@@ -1,6 +1,7 @@
 /* Settings: six setting tiles (timezone, units, poll interval, master
  * address, display timeout, PIN), the other screens, actions for every zone
- * (sync clocks, holiday, clear history, factory reset) and the accent colour. */
+ * (sync clocks, holiday, frost temperature) and the accent colour. Clear
+ * history and factory reset are on the System screen. */
 #include <stdio.h>
 #include <string.h>
 
@@ -236,35 +237,91 @@ static void holiday_event(lv_event_t *e)
     ui_choose("Holiday for every zone", s_hol_names, N_HOLS, -1, pick_holiday);
 }
 
-static void do_reset(void *arg)
+/* ---- frost temperature for every zone: a -/+ picker, then Send --------------------------- */
+
+static struct {
+    lv_obj_t *value;
+    int c;
+} s_frost;
+
+/* Start from the frost temperature most online zones have now. */
+static int frost_start(void)
 {
-    (void)arg;
-    ui_platform_factory_reset();
+    uint8_t count[HM_FROST_TEMP_MAX + 1] = { 0 };
+    uint32_t list = zone_store_list();
+    int best = 12; /* the stats' factory setting */
+    for (uint8_t a = HM_STAT_ADDR_MIN; a <= HM_STAT_ADDR_MAX; a++) {
+        zone_view_t v;
+        if (!(list & (1u << (a - 1))) || !ui_zone(a, &v) || !v.have || v.link != HM_LINK_ONLINE) {
+            continue;
+        }
+        int c = zone_view_shown_frost(&v);
+        if (c >= HM_FROST_TEMP_MIN && c <= HM_FROST_TEMP_MAX && ++count[c] > count[best]) {
+            best = c;
+        }
+    }
+    return best;
 }
 
-static void reset_event(lv_event_t *e)
+static void frost_show(void)
+{
+    lv_label_set_text_fmt(s_frost.value, "%d" DEG, s_frost.c);
+}
+
+static void frost_step(lv_event_t *e)
+{
+    int c = s_frost.c + (int)(intptr_t)lv_event_get_user_data(e);
+    if (c >= HM_FROST_TEMP_MIN && c <= HM_FROST_TEMP_MAX) {
+        s_frost.c = c;
+        frost_show();
+    }
+}
+
+static void frost_send(lv_event_t *e)
 {
     (void)e;
-    ui_confirm("Factory reset?",
-               "The bridge forgets its zones, names, Wi-Fi, Matter pairings and settings, then restarts. "
-               "The thermostats keep their own settings and schedules.",
-               "Reset", do_reset, NULL);
+    ui_popup_close();
+    zone_all_result_t r;
+    int n = zone_store_frost_all(s_frost.c, &r);
+    char msg[96];
+    if (n <= 0 && !r.busy) {
+        snprintf(msg, sizeof msg, "No stats are online");
+    } else {
+        int k = snprintf(msg, sizeof msg, "Frost %d" DEG " sent to %d zone%s", s_frost.c, n, n == 1 ? "" : "s");
+        if (r.offline && k > 0 && (size_t)k < sizeof msg) {
+            k += snprintf(msg + k, sizeof msg - (size_t)k, "; %d offline", r.offline);
+        }
+        if (r.busy && k > 0 && (size_t)k < sizeof msg) {
+            snprintf(msg + k, sizeof msg - (size_t)k, "; %d not sent, bus busy", r.busy);
+        }
+    }
+    ui_toast(msg);
 }
 
-static void do_clear_history(void *arg)
+static lv_obj_t *frost_step_btn(lv_obj_t *row, const char *icon, int d, lv_align_t align)
 {
-    (void)arg;
-    zone_store_hist_clear(0);
-    ui_toast("Temperature history cleared for every zone");
+    lv_obj_t *b = ui_btn(row, icon, frost_step, (void *)(intptr_t)d);
+    lv_obj_set_size(b, 88, TOUCH_MIN);
+    lv_obj_set_style_text_font(ui_btn_label(b), &hm_icon_28, 0);
+    lv_obj_align(b, align, 0, 0);
+    return b;
 }
 
-static void history_event(lv_event_t *e)
+static void frost_event(lv_event_t *e)
 {
     (void)e;
-    ui_confirm("Clear history?",
-               "The bridge forgets the room temperature history of every zone, on the screen and on flash. "
-               "Recording starts again at once.",
-               "Clear", do_clear_history, NULL);
+    s_frost.c = frost_start();
+    lv_obj_t *box = ui_popup("Frost temperature for every zone", 520, 300, true);
+    lv_obj_t *row = ui_box(box);
+    lv_obj_set_size(row, LV_PCT(100), 140);
+    frost_step_btn(row, HM_ICON_MINUS, -1, LV_ALIGN_LEFT_MID);
+    frost_step_btn(row, HM_ICON_PLUS, 1, LV_ALIGN_RIGHT_MID);
+    s_frost.value = ui_label(row, &hm_bc600_112, C_ACCENT, "");
+    lv_obj_align(s_frost.value, LV_ALIGN_CENTER, 0, 4);
+    frost_show();
+    lv_obj_t *send = ui_btn(box, "Send to every zone", frost_send, NULL);
+    lv_obj_set_width(send, LV_PCT(100));
+    ui_btn_kind(send, UI_BTN_SOLID);
 }
 
 static void back_event(lv_event_t *e)
@@ -362,8 +419,7 @@ static lv_obj_t *settings_create(void)
     lv_obj_t *r2 = section(body, "ACTIONS");
     wide_btn(r2, HM_ICON_CLOCK "  Sync clocks now", sync_event, NULL);
     wide_btn(r2, HM_ICON_PALM "  Holiday, all zones", holiday_event, NULL);
-    wide_btn(r2, HM_ICON_TRASH "  Clear history", history_event, NULL);
-    ui_btn_kind(wide_btn(r2, HM_ICON_RESET "  Factory reset", reset_event, NULL), UI_BTN_DANGER);
+    wide_btn(r2, HM_ICON_SNOW "  Frost, all zones", frost_event, NULL);
 
     accent_row(body);
     return s_scr;

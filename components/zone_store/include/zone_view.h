@@ -190,6 +190,13 @@ typedef enum { ZONE_CLOCK_NO = 0, ZONE_CLOCK_DAILY, ZONE_CLOCK_DRIFT } zone_cloc
 /* Whether the stat should have its clock set now, and why. */
 zone_clock_why_t zone_clock_due(const zone_clock_in_t *in);
 
+/* A change for every zone (frost temperature, holiday): which stats to send
+ * it to. used[i] and v[i] are stat address i + 1, n of them (at most 32).
+ * Returns a bit for each zone in the list that is online and has been read
+ * since boot; *skipped (may be NULL) counts the other zones in the list,
+ * which are offline or have not answered yet. */
+uint32_t zone_all_targets(const bool *used, const zone_view_t *v, int n, int *skipped);
+
 /* Whether hot water is on at minute m given a day's on/off pairs. */
 bool zone_hw_timer_on(const hm_period_t on[4], const hm_period_t off[4], int m);
 

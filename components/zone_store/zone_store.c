@@ -1260,16 +1260,23 @@ zone_err_t zone_store_set_hw_timer(uint8_t addr, int day, const hm_period_t on[4
     return e ? e : queue(addr, F_HWT, &w, 1, pend_hwt, &a);
 }
 
+/* The stats a change for every zone goes to: see zone_all_targets(). */
+static uint32_t all_targets(int *skipped)
+{
+    lock();
+    uint32_t mask = zone_all_targets(s_used, s_view, HM_SCHED_MAX_STATS, skipped);
+    unlock();
+    return mask;
+}
+
 /* Queue one write on every online stat; returns how many took it. */
 static int write_all(const hm_write_t *w)
 {
+    const uint32_t mask = all_targets(NULL);
     int n = 0;
     for (uint8_t a = HM_STAT_ADDR_MIN; a <= HM_STAT_ADDR_MAX; a++) {
-        lock();
-        bool go = s_used[a - 1] && s_view[a - 1].have && s_view[a - 1].link == HM_LINK_ONLINE;
-        unlock();
         uint32_t id;
-        if (go && hm_poller_write(a, w, &id) == 0) {
+        if ((mask & (1u << (a - 1))) && hm_poller_write(a, w, &id) == 0) {
             n++;
         }
     }
@@ -1410,6 +1417,42 @@ int zone_store_holiday_all(unsigned hours)
         return 0;
     }
     return write_all(&w);
+}
+
+int zone_store_frost_all(int c, zone_all_result_t *out)
+{
+    zone_all_result_t r = { 0 };
+    hm_write_t w;
+    if (hm_wr_frost_temp(&w, c) != HM_WR_OK) {
+        if (out) {
+            *out = r;
+        }
+        return -1;
+    }
+    /* The per-zone path, so each stat shows pending and gets its own
+     * notice if the write fails. */
+    const uint32_t mask = all_targets(&r.offline);
+    for (uint8_t a = HM_STAT_ADDR_MIN; a <= HM_STAT_ADDR_MAX; a++) {
+        if (!(mask & (1u << (a - 1)))) {
+            continue;
+        }
+        switch (queue(a, F_FROST, &w, 1, pend_frost, &c)) {
+        case ZONE_OK:
+            r.sent++;
+            break;
+        case ZONE_ERR_BUSY:
+            r.busy++;
+            break;
+        default:
+            r.offline++; /* went offline, or was removed, since the targets were taken */
+            break;
+        }
+    }
+    ESP_LOGI(TAG, "frost %d for every zone: %d queued, %d offline, %d bus full", c, r.sent, r.offline, r.busy);
+    if (out) {
+        *out = r;
+    }
+    return r.sent;
 }
 
 /* ---- bus diagnostics ------------------------------------------------------ */

@@ -1,5 +1,6 @@
 /* System: Wi-Fi, clock and date, memory, display and firmware, with the
- * firmware update (check for a new release, install it). */
+ * firmware update (check for a new release, install it), clearing the
+ * temperature history and the factory reset. */
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -71,6 +72,37 @@ static void install_event(lv_event_t *e)
              "keep running on their own meanwhile. If the new firmware does not work, the bridge goes back to %s.",
              o.latest, o.running);
     ui_confirm("Install the update?", msg, "Install", do_install, NULL);
+}
+
+static void do_reset(void *arg)
+{
+    (void)arg;
+    ui_platform_factory_reset();
+}
+
+static void reset_event(lv_event_t *e)
+{
+    (void)e;
+    ui_confirm("Factory reset?",
+               "The bridge forgets its zones, names, Wi-Fi, Matter pairings and settings, then restarts. "
+               "The thermostats keep their own settings and schedules.",
+               "Reset", do_reset, NULL);
+}
+
+static void do_clear_history(void *arg)
+{
+    (void)arg;
+    zone_store_hist_clear(0);
+    ui_toast("Temperature history cleared for every zone");
+}
+
+static void history_event(lv_event_t *e)
+{
+    (void)e;
+    ui_confirm("Clear history?",
+               "The bridge forgets the room temperature history of every zone, on the screen and on flash. "
+               "Recording starts again at once.",
+               "Clear", do_clear_history, NULL);
 }
 
 static void back_event(lv_event_t *e)
@@ -167,6 +199,11 @@ static lv_obj_t *system_create(void)
     s_install = ui_btn(row, "", install_event, NULL);
     lv_obj_set_flex_grow(s_install, 1);
     ui_btn_kind(s_install, UI_BTN_SOLID);
+    lv_obj_t *b = ui_btn(row, HM_ICON_TRASH "  Clear history", history_event, NULL);
+    lv_obj_set_flex_grow(b, 1);
+    b = ui_btn(row, HM_ICON_RESET "  Factory reset", reset_event, NULL);
+    lv_obj_set_flex_grow(b, 1);
+    ui_btn_kind(b, UI_BTN_DANGER);
     return s_scr;
 }
 

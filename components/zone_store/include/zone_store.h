@@ -101,6 +101,18 @@ zone_err_t zone_store_set_hw_timer(uint8_t addr, int day, const hm_period_t on[4
 int zone_store_sync_clocks(void);
 int zone_store_holiday_all(unsigned hours);
 
+/* Every online stat, PRT/HW-N included: set the frost temperature (7-17).
+ * Each stat shows it pending until its next read confirms it, and one that
+ * does not take it gets a notice, as with zone_store_set_frost(). Returns
+ * how many stats the change was queued for, or -1 if out of range. *out
+ * (may be NULL) says what happened to the rest. */
+typedef struct {
+    int sent;       /* queued */
+    int offline;    /* in the list but offline, or not read yet: skipped */
+    int busy;       /* online, but the bus queue was full */
+} zone_all_result_t;
+int zone_store_frost_all(int celsius, zone_all_result_t *out);
+
 /* The automatic clock sync runs by itself once the bridge has the time: see
  * zone_clock_due() in zone_view.h. Its totals since boot: */
 typedef struct {

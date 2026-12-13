@@ -274,6 +274,15 @@ int main(int argc, char **argv)
     tap(140, 110);                 /* Timezone */
     shot("19-settings-timezone");
     ui_show_settings();
+    tap(662, 380);                 /* Frost, all zones */
+    shot("18b-settings-frost");
+    tap(600, 216);                 /* + */
+    tap(600, 216);
+    tap(400, 330);                 /* Send to every zone */
+    run(200);
+    shot("18c-settings-frost-sent");
+    run(4600);                     /* the toast goes */
+    ui_show_settings();
     tap(312 + ((accent + 1) % UI_ACCENT_COUNT) * 74, 444);   /* the next accent swatch */
     shot("19b-settings-accent");
     ui_show_zone(1);
@@ -302,7 +311,7 @@ int main(int argc, char **argv)
     snprintf(s_ota.latest, sizeof s_ota.latest, "v0.6.1");
     run(1200);
     shot("23b-system-update");
-    tap(600, 440);                 /* Install v0.6.1 */
+    tap(300, 440);                 /* Install v0.6.1 */
     shot("23c-system-install");
     tap(20, 20);                   /* outside the box closes it */
     s_ota.state = UI_OTA_DOWNLOADING;
