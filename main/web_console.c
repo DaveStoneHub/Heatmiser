@@ -57,7 +57,7 @@ static httpd_handle_t s_server;
 static const char PAGE[] =
     "<!doctype html><html><head><meta charset=utf-8>"
     "<meta name=viewport content='width=device-width,initial-scale=1'>"
-    "<title>Heatmiser bridge</title><style>"
+    "<link rel=icon href='data:,'><title>Heatmiser bridge</title><style>"
     "body{margin:0;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;background:#1b1a18;color:#e8e4dc}"
     "header{position:sticky;top:0;background:#262421;padding:8px 12px;border-bottom:1px solid #3a3733}"
     "#h{white-space:pre-wrap;word-break:break-all;color:#b8b0a3;margin-top:6px}"
@@ -108,6 +108,14 @@ static esp_err_t get_page(httpd_req_t *req)
     httpd_resp_set_type(req, "text/html; charset=utf-8");
     no_cache(req);
     return httpd_resp_send(req, PAGE, sizeof PAGE - 1);
+}
+
+/* Browsers ask for an icon; answer "none" so the log doesn't get a 404
+ * warning each time the page is opened. */
+static esp_err_t get_favicon(httpd_req_t *req)
+{
+    httpd_resp_set_status(req, "204 No Content");
+    return httpd_resp_send(req, NULL, 0);
 }
 
 static esp_err_t get_log(httpd_req_t *req)
@@ -172,7 +180,7 @@ esp_err_t web_console_start(void)
     cfg.task_priority = 2; /* below the bus, the screen and Matter */
     cfg.max_open_sockets = 2;
     cfg.backlog_conn = 2;
-    cfg.max_uri_handlers = 3;
+    cfg.max_uri_handlers = 4;
     cfg.lru_purge_enable = true; /* a third browser closes the oldest connection */
     cfg.max_req_hdr_len = 2048; /* a browser's headers; allocated per request, from PSRAM when large */
     cfg.recv_wait_timeout = 5;
@@ -187,6 +195,7 @@ esp_err_t web_console_start(void)
         { .uri = "/", .method = HTTP_GET, .handler = get_page },
         { .uri = "/log", .method = HTTP_GET, .handler = get_log },
         { .uri = "/health", .method = HTTP_GET, .handler = get_health },
+        { .uri = "/favicon.ico", .method = HTTP_GET, .handler = get_favicon },
     };
     for (size_t i = 0; i < sizeof uris / sizeof uris[0]; i++) {
         httpd_register_uri_handler(s_server, &uris[i]);
