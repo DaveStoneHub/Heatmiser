@@ -19,6 +19,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "ota_ver.h"
+#include "weblog.h"
 
 static const char *TAG = "ota";
 
@@ -68,7 +69,7 @@ static void set_state(ota_state_t s, const char *err)
 static void fail(const char *why)
 {
     ESP_LOGW(TAG, "%s", why);
-    printf("HMBRIDGE-OTA result=FAIL why=\"%s\"\n", why);
+    weblog_printf("HMBRIDGE-OTA result=FAIL why=\"%s\"\n", why);
     set_state(OTA_FAILED, why);
 }
 
@@ -98,21 +99,21 @@ static esp_err_t diag_event(esp_http_client_event_t *e)
  * the AES engine needs, and PSRAM (TLS and HTTP buffers). */
 static void heap_line(const char *when)
 {
-    printf("HMBRIDGE-OTA heap when=%s int_free=%u int_big=%u int_min=%u dma_big=%u psram_free=%u psram_big=%u\n", when,
-           (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
-           (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
-           (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
-           (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA),
-           (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
-           (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
+    weblog_printf("HMBRIDGE-OTA heap when=%s int_free=%u int_big=%u int_min=%u dma_big=%u psram_free=%u psram_big=%u\n", when,
+                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+                  (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
+                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA),
+                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
 }
 
 /* A connection that failed: the reason on the screen, and the detail behind
  * it (HTTP error, socket errno, TLS error and RAM) in the log. */
 static void fail_net(const char *what, esp_err_t err, int sock_errno)
 {
-    printf("HMBRIDGE-OTA net err=%s errno=%d tls=%s tls_code=-0x%04x\n", esp_err_to_name(err), sock_errno,
-           esp_err_to_name(s_tls_err), (unsigned)-s_tls_code);
+    weblog_printf("HMBRIDGE-OTA net err=%s errno=%d tls=%s tls_code=-0x%04x\n", esp_err_to_name(err), sock_errno,
+                  esp_err_to_name(s_tls_err), (unsigned)-s_tls_code);
     heap_line("failed");
     char why[80];
     snprintf(why, sizeof why, "%s (%s)", what, esp_err_to_name(err));
@@ -219,7 +220,7 @@ static void do_check(void)
     s_st.error[0] = '\0';
     unlock();
     ESP_LOGI(TAG, "latest release %s, running %s: %s", tag, s_st.running, newer ? "update available" : "up to date");
-    printf("HMBRIDGE-OTA check latest=%s running=%s newer=%d\n", tag, s_st.running, newer);
+    weblog_printf("HMBRIDGE-OTA check latest=%s running=%s newer=%d\n", tag, s_st.running, newer);
 }
 
 /* ---- the download ----------------------------------------------------------- */
@@ -227,7 +228,7 @@ static void do_check(void)
 static void do_install(void)
 {
     ESP_LOGI(TAG, "downloading %s", s_url);
-    printf("HMBRIDGE-OTA start url=%s\n", s_url);
+    weblog_printf("HMBRIDGE-OTA start url=%s\n", s_url);
     lock();
     s_st.state = OTA_DOWNLOADING;
     s_st.percent = 0;
@@ -279,7 +280,7 @@ static void do_install(void)
         s_st.percent = pct;
         unlock();
         if (pct >= last + 10) {
-            printf("HMBRIDGE-OTA progress=%d bytes=%d\n", pct, got);
+            weblog_printf("HMBRIDGE-OTA progress=%d bytes=%d\n", pct, got);
             last = pct;
         }
     }
@@ -299,7 +300,7 @@ static void do_install(void)
         fail(why);
         return;
     }
-    printf("HMBRIDGE-OTA result=OK version=%s restarting\n", nd.version);
+    weblog_printf("HMBRIDGE-OTA result=OK version=%s restarting\n", nd.version);
     lock();
     s_st.state = OTA_RESTARTING;
     s_st.percent = 100;
@@ -402,7 +403,7 @@ static void verify_tick(void *arg)
         esp_timer_stop(s_verify);
         if (esp_ota_mark_app_valid_cancel_rollback() == ESP_OK) {
             ESP_LOGI(TAG, "new firmware %s is healthy: kept", s_st.running);
-            printf("HMBRIDGE-OTA kept version=%s\n", s_st.running);
+            weblog_printf("HMBRIDGE-OTA kept version=%s\n", s_st.running);
             lock();
             s_st.on_trial = false;
             unlock();
@@ -412,7 +413,7 @@ static void verify_tick(void *arg)
     if (up_s >= CONFIG_HM_OTA_ROLLBACK_S) {
         esp_timer_stop(s_verify);
         ESP_LOGE(TAG, "new firmware %s never got healthy: going back to the previous one", s_st.running);
-        printf("HMBRIDGE-OTA rollback version=%s\n", s_st.running);
+        weblog_printf("HMBRIDGE-OTA rollback version=%s\n", s_st.running);
         esp_ota_mark_app_invalid_rollback_and_reboot();
     }
 }
@@ -436,7 +437,7 @@ esp_err_t ota_init(ota_health_fn healthy)
         s_st.on_trial = true;
         ESP_LOGW(TAG, "new firmware %s on trial: kept after %d s if the bus answers, else rolled back by %d s",
                  s_st.running, CONFIG_HM_OTA_VERIFY_S, CONFIG_HM_OTA_ROLLBACK_S);
-        printf("HMBRIDGE-OTA trial version=%s\n", s_st.running);
+        weblog_printf("HMBRIDGE-OTA trial version=%s\n", s_st.running);
         const esp_timer_create_args_t ta = { .callback = verify_tick, .name = "ota_verify" };
         if (esp_timer_create(&ta, &s_verify) == ESP_OK) {
             esp_timer_start_periodic(s_verify, VERIFY_TICK_MS * 1000ull);

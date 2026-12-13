@@ -1,0 +1,19 @@
+menu "Heatmiser web console"
+
+    config HM_WEB_CONSOLE
+        bool "Serve the log and health line on the LAN (http://<bridge IP>/)"
+        default y
+        help
+            A read-only debug page on port 80: the last few minutes of the
+            console log, live, and the current health line. No password;
+            nothing on it can change the bridge.
+
+    config HM_WEBLOG_KB
+        int "Kilobytes of log history kept in PSRAM"
+        range 8 512
+        default 64
+        help
+            The web console shows the log from this far back when it is
+            opened. Kept in PSRAM, so it costs no internal RAM.
+
+endmenu

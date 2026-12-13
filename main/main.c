@@ -2,7 +2,7 @@
  * Heatmiser bridge: the RS485 poller (milestones 1 and 2) with the zone store,
  * the touchscreen (milestone 3), the Matter bridge (milestones 4 and 5), and
  * clock sync, settings PIN, firmware updates and the health line (milestone
- * 6), plus the bench console.
+ * 6), plus the bench console and its read-only web view (#48).
  *
  * Connect a terminal to the board's console (115200 baud) and type "help".
  */
@@ -27,6 +27,8 @@
 #include "nvs_flash.h"
 #include "ota.h"
 #include "ui.h"
+#include "web_console.h"
+#include "weblog.h"
 #include "zone_store.h"
 
 /* An sdkconfig from before milestone 6's RAM fixes keeps the old malloc
@@ -59,8 +61,10 @@ static void heap_mark(const char *stage)
 
 void app_main(void)
 {
+    /* First, so the web console's log history starts at boot. */
+    weblog_init();
     /* The soak logger on the PC looks for this line to spot an unexpected reset. */
-    printf("\nHMBRIDGE-BOOT reset_reason=%d\n", (int)esp_reset_reason());
+    weblog_printf("\nHMBRIDGE-BOOT reset_reason=%d\n", (int)esp_reset_reason());
     heap_caps_register_failed_alloc_callback(alloc_failed);
 
     esp_err_t err = nvs_flash_init();
@@ -110,6 +114,8 @@ void app_main(void)
     }
 
     heap_mark("Matter and Wi-Fi");
+    web_console_start();
+    heap_mark("web console");
     esp_console_repl_t *repl = NULL;
     esp_console_repl_config_t repl_cfg = ESP_CONSOLE_REPL_CONFIG_DEFAULT();
     repl_cfg.prompt = "hm> ";
