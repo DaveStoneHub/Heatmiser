@@ -71,6 +71,15 @@ typedef struct {
     int64_t  t_rx_last_us;          /* last reply byte handed over */
     int32_t  turnaround_us;         /* request end -> reply start bit; -1 unknown */
     bool     turnaround_from_edge;  /* true: from edge ISR; false: from byte arrival */
+
+    /* Diagnostics for failed replies (issue #28). */
+    uint32_t max_gap_us;            /* longest silence between reply bytes (chunk resolution) */
+    uint16_t max_gap_at;            /* reply bytes received before that silence */
+    /* After a failed reply that had started, bytes that kept arriving once the frame was
+     * given up on, kept at rx[rx_len] onwards. A stat that paused mid-frame
+     * shows here as the missing tail; line noise as garbage or nothing. */
+    uint16_t late_len;
+    int32_t  late_gap_us;           /* last reply byte -> first late byte; -1 none */
 } hm_txn_t;
 
 typedef struct {

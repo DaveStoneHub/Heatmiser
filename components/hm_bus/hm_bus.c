@@ -21,6 +21,12 @@ static const char *TAG = "hm_bus";
 #define RX_TOUT_SYMBOLS 2     /* idle symbol times before the ISR empties it */
 #define TX_DONE_WAIT_MS 1500  /* a 255-byte frame is about 530 ms at 4800 */
 #define FRAME_HARD_CAP_MS 2500
+/* After a failed reply: how long to listen for a late tail (first byte, then
+ * silence), so the log can show what a short frame was missing. Only failed
+ * transactions pay for it. */
+#define LATE_FIRST_MS   300
+#define LATE_SILENCE_MS 100
+#define LATE_CAP_MS     1500
 
 static hm_bus_config_t s_cfg;
 static SemaphoreHandle_t s_lock;
@@ -229,6 +235,15 @@ static size_t rx_some(hm_txn_t *t, size_t want, TickType_t wait)
         return 0;
     }
     int64_t now = esp_timer_get_time();
+    if (t->rx_len > 0 && t->t_rx_last_us) {
+        /* Silence before this chunk: time since the last one, less the time
+         * this chunk's own bytes took on the wire. */
+        int64_t idle = now - t->t_rx_last_us - (int64_t)n * s_byte_us;
+        if (idle > (int64_t)t->max_gap_us) {
+            t->max_gap_us = (uint32_t)idle;
+            t->max_gap_at = (uint16_t)t->rx_len;
+        }
+    }
     if (t->rx_len == 0 && t->t_rx_first_us == 0) {
         /* The driver hands bytes over in chunks, so more may already be
          * buffered behind the ones we read: back-date over all of them. */
@@ -260,6 +275,11 @@ static void strip_echo(hm_txn_t *t)
         t->rx_len -= t->req_len;
         t->echo_seen = true;
         t->t_rx_first_us = 0;
+        t->max_gap_us = 0;   /* gaps so far were in the echo, not the reply */
+        t->max_gap_at = 0;
+        if (t->rx_len == 0) {
+            t->t_rx_last_us = 0;
+        }
     }
 }
 
@@ -347,6 +367,37 @@ static esp_err_t transact_locked(uint8_t expect_stat, uint32_t reply_timeout_ms,
     return ESP_OK;
 }
 
+/* After a failed reply that had started: collect whatever still arrives
+ * into rx[rx_len...] without counting it as part of the reply. */
+static void collect_late(hm_txn_t *t)
+{
+    const int64_t start = esp_timer_get_time();
+    const int64_t cap = start + (int64_t)LATE_CAP_MS * 1000;
+    size_t room = sizeof(t->rx) - t->rx_len;
+    size_t n = 0;
+    int64_t first = 0;
+    TickType_t wait = pdMS_TO_TICKS(LATE_FIRST_MS);
+    while (n < room && esp_timer_get_time() < cap) {
+        int got = uart_read_bytes(s_cfg.uart_num, &t->rx[t->rx_len + n], room - n, wait);
+        if (got <= 0) {
+            break;
+        }
+        if (n == 0) {
+            size_t buffered = 0;
+            uart_get_buffered_data_len(s_cfg.uart_num, &buffered);
+            first = esp_timer_get_time() - (int64_t)((size_t)got - 1 + buffered) * s_byte_us;
+        }
+        n += (size_t)got;
+        wait = pdMS_TO_TICKS(LATE_SILENCE_MS);
+    }
+    t->late_len = (uint16_t)n;
+    if (n && t->t_rx_last_us) {
+        int64_t g = first - t->t_rx_last_us;
+        t->late_gap_us = (int32_t)(g < 0 ? 0 : g);
+    }
+    t->uart_errors += drain_events();
+}
+
 esp_err_t hm_bus_transact(const uint8_t *req, size_t req_len, uint8_t expect_stat, hm_txn_t *t)
 {
     return hm_bus_transact_timeout(req, req_len, expect_stat, 0, t);
@@ -360,12 +411,18 @@ esp_err_t hm_bus_transact_timeout(const uint8_t *req, size_t req_len, uint8_t ex
     }
     memset(t, 0, sizeof(*t));
     t->turnaround_us = -1;
+    t->late_gap_us = -1;
     memcpy(t->req, req, req_len);
     t->req_len = req_len;
 
     xSemaphoreTake(s_lock, portMAX_DELAY);
     esp_err_t err = transact_locked(expect_stat,
                                     reply_timeout_ms ? reply_timeout_ms : s_cfg.reply_timeout_ms, t);
+    /* Only when a reply started: a plain timeout (an empty address during a
+     * scan, say) must not wait any longer. */
+    if (err == ESP_OK && t->result != HM_TXN_OK && t->rx_len > 0) {
+        collect_late(t);
+    }
 
     s_cnt.txns++;
     s_cnt.uart_errors += t->uart_errors;

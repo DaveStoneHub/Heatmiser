@@ -30,6 +30,8 @@ typedef struct {
     hm_event_t ev[256];
     size_t     nev;
     uint32_t   scan_first_full_read;  /* time of first full read after scan start */
+    hm_fail_t  fail[32];
+    size_t     nfail;
 } sim_t;
 
 static sim_t S;
@@ -207,6 +209,15 @@ static void sim_event(void *ctx, const hm_event_t *ev)
     }
 }
 
+static void sim_fail(void *ctx, const hm_fail_t *f)
+{
+    (void)ctx;
+    CHECK_EQ(S.lock_depth, 0);
+    if (S.nfail < sizeof S.fail / sizeof S.fail[0]) {
+        S.fail[S.nfail++] = *f;
+    }
+}
+
 static void sim_lock(void *ctx)
 {
     (void)ctx;
@@ -233,7 +244,7 @@ static hm_sched_t *new_sched(hm_sched_config_t *cfg_in)
         cfg = *cfg_in;
     }
     hm_sched_io_t io = {
-        .xfer = sim_xfer, .now_ms = sim_now, .event = sim_event,
+        .xfer = sim_xfer, .now_ms = sim_now, .event = sim_event, .fail = sim_fail,
         .lock = sim_lock, .unlock = sim_unlock, .ctx = NULL,
     };
     hm_sched_init(&sched, &cfg, &io);
@@ -399,6 +410,54 @@ static void test_read_retry_in_slot(void)
     hm_sched_get(s, 4, &st);
     CHECK_EQ(st.misses, 1);
     CHECK_EQ(st.link, HM_LINK_ONLINE);
+}
+
+/* Every failed frame reaches the fail hook once, matching the counters. */
+static void test_fail_hook(void)
+{
+    hm_sched_t *s = new_sched(NULL);
+    sim_prthw(4);
+    hm_sched_add(s, 4);
+    hm_step_t did;
+    hm_sched_step(s, &did);           /* a good first poll: the model is known */
+    CHECK_EQ(S.nfail, 0);
+
+    S.st[4].crc_reads = 1;
+    S.st[4].drop_reads = 0;
+    run_for(s, 10500);
+    CHECK_EQ(S.nfail, 1);
+    CHECK_EQ(S.fail[0].stat, 4);
+    CHECK_EQ(S.fail[0].r, HM_XFER_CRC);
+    CHECK(strcmp(S.fail[0].op, "poll") == 0);
+    CHECK_EQ(S.fail[0].attempt, 1);
+    CHECK_EQ(S.fail[0].tries, 2);
+    CHECK(S.fail[0].why == NULL);
+    CHECK_EQ(S.fail[0].model, HM_MODEL_PRTHW);
+    CHECK_EQ(S.fail[0].dcb_len, 97);
+
+    /* Both tries of a slot fail: two calls, attempts 1 and 2. */
+    S.st[4].drop_reads = 2;
+    run_for(s, 10000);
+    CHECK_EQ(S.nfail, 3);
+    CHECK_EQ(S.fail[1].r, HM_XFER_TIMEOUT);
+    CHECK_EQ(S.fail[1].attempt, 1);
+    CHECK_EQ(S.fail[2].attempt, 2);
+
+    /* A write that is not acked once, then confirmed. */
+    S.st[4].drop_writes = 1;
+    hm_write_t w;
+    hm_wr_set_temp(&w, 21);
+    uint32_t id;
+    CHECK_EQ(hm_sched_write(s, 4, &w, &id), 0);
+    run_for(s, 3000);
+    CHECK_EQ(S.nfail, 4);
+    CHECK(strcmp(S.fail[3].op, "write") == 0);
+    CHECK_EQ(S.fail[3].attempt, 1);
+    CHECK_EQ(S.fail[3].tries, 6);
+
+    hm_stat_t st;
+    hm_sched_get(s, 4, &st);
+    CHECK_EQ(st.cnt.timeouts + st.cnt.crc + st.cnt.bad, S.nfail);
 }
 
 static void test_write_confirmed(void)
@@ -850,6 +909,7 @@ void test_sched_all(void)
     test_round_robin();
     test_offline_backoff();
     test_read_retry_in_slot();
+    test_fail_hook();
     test_write_confirmed();
     test_frost_write();
     test_write_goes_first();

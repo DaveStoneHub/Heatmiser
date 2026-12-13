@@ -81,6 +81,18 @@ typedef struct {
     uint32_t   found_mask;  /* SCAN_DONE: bit (addr-1) set for each stat found */
 } hm_event_t;
 
+/* One failed frame, for logging (hm_sched_io_t.fail). */
+typedef struct {
+    uint8_t     stat;
+    hm_xfer_t   r;
+    const char *op;        /* "poll", "write" or "readback" */
+    uint8_t     attempt;   /* 1 = first try */
+    uint8_t     tries;     /* tries this slot (or write) allows */
+    const char *why;       /* NULL: the transport rejected the reply; else the scheduler's reason */
+    uint8_t     model;     /* from the stat's last good DCB; 0xFF = not known */
+    uint16_t    dcb_len;   /* the stat's last good DCB length; 0 = not known */
+} hm_fail_t;
+
 typedef struct {
     /* One request, one reply. On HM_XFER_OK, *reply must describe a valid
      * frame from `stat`, and reply->data must stay valid until the next call. */
@@ -88,6 +100,10 @@ typedef struct {
                       uint32_t timeout_ms, hm_reply_t *reply);
     uint32_t (*now_ms)(void *ctx);
     void (*event)(void *ctx, const hm_event_t *ev);  /* optional; called with the lock released */
+    /* Optional: each failed frame, retries included, with the lock released,
+     * straight after the xfer call that failed. Called exactly once for each
+     * count the stat's timeouts, crc or bad counters gain. */
+    void (*fail)(void *ctx, const hm_fail_t *f);
     void (*lock)(void *ctx);                         /* optional */
     void (*unlock)(void *ctx);
     void *ctx;

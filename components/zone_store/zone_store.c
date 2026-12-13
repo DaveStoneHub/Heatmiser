@@ -225,6 +225,23 @@ static int load(zone_cfg_t *list)
 
 /* ---- zone table ----------------------------------------------------------- */
 
+/* For the poller's bad reply lines, on the bus task: never wait long for
+ * s_mu, so a busy screen cannot hold up the bus. */
+static bool name_for_log(uint8_t addr, char *buf, size_t cap)
+{
+    if (addr < 1 || addr > HM_SCHED_MAX_STATS || cap == 0 ||
+        xSemaphoreTake(s_mu, pdMS_TO_TICKS(10)) != pdTRUE) {
+        return false;
+    }
+    bool ok = s_used[addr - 1];
+    if (ok) {
+        strncpy(buf, s_view[addr - 1].cfg.name, cap - 1);
+        buf[cap - 1] = 0;
+    }
+    xSemaphoreGive(s_mu);
+    return ok;
+}
+
 /* Under s_mu. */
 static void add_locked(uint8_t addr, uint8_t model, const char *name)
 {
@@ -535,6 +552,7 @@ int zone_store_init(void)
     if (hm_poller_listen(on_event, NULL) != ESP_OK) {
         return -1;
     }
+    hm_poller_set_namer(name_for_log);
     for (int k = 0; k < n; k++) {
         hm_poller_add(list[k].addr);
     }
