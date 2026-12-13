@@ -1,6 +1,6 @@
 /*
- * The touchscreen: dashboard of zone tiles, zone detail,
- * schedule, hot water, rename, settings, zones and scan, bus diagnostics and
+ * The touchscreen: dashboard of zone tiles, zone detail, room temperature
+ * history, schedule, hot water, rename, settings, zones and scan, bus diagnostics and
  * system. Pure LVGL 9 on top of zone_store.h, so the same code runs on the
  * board and in the desktop preview (tools/ui_preview).
  *
@@ -48,6 +48,7 @@ typedef enum {
     UI_SCREEN_DIAG,
     UI_SCREEN_SYSTEM,
     UI_SCREEN_MATTER,
+    UI_SCREEN_HISTORY,
     UI_SCREEN_COUNT
 } ui_screen_t;
 ui_screen_t ui_screen(void);
@@ -61,6 +62,8 @@ void ui_show_zones(void);
 void ui_show_diag(void);
 void ui_show_system(void);
 void ui_show_matter(void);
+/* A zone's room temperature history: 24 hours, 7 days or 30 days. */
+void ui_show_history(uint8_t addr);
 
 /* ---- provided by the platform (main/ui_platform.c, or the preview) ---------- */
 

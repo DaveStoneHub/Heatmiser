@@ -29,13 +29,13 @@ target_include_directories(lvgl_host PUBLIC ${LVGL_DIR} ${CMAKE_CURRENT_SOURCE_D
 target_compile_definitions(lvgl_host PUBLIC LV_CONF_INCLUDE_SIMPLE)
 
 file(GLOB UI_SRC ${ROOT}/components/ui/*.c ${ROOT}/components/ui/fonts/*.c)
-add_executable(ui_preview main.c fake_store.c png.c ${UI_SRC}
-               ${ROOT}/components/zone_store/zone_view.c
+add_executable(ui_preview main.c fake_store.c fake_hist.c png.c ${UI_SRC}
+               ${ROOT}/components/zone_store/zone_view.c ${ROOT}/components/zone_store/zone_hist.c
                ${ROOT}/components/hm_proto/hm_dcb.c)
 target_include_directories(ui_preview PRIVATE ${ROOT}/components/ui ${ROOT}/components/ui/include
                            ${ROOT}/components/zone_store/include ${ROOT}/components/hm_proto/include
                            ${ROOT}/components/hm_sched/include)
-target_link_libraries(ui_preview PRIVATE lvgl_host)
+target_link_libraries(ui_preview PRIVATE lvgl_host m)
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
   target_compile_options(ui_preview PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter
                          -fsanitize=address,undefined)

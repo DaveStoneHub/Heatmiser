@@ -160,7 +160,7 @@ static int cmd_screen(int argc, char **argv)
     const char *sub = argc > 1 ? argv[1] : "dash";
     int a = 0;
     const bool per_zone = !strcmp(sub, "zone") || !strcmp(sub, "schedule") || !strcmp(sub, "timer") ||
-                          !strcmp(sub, "hotwater") || !strcmp(sub, "rename");
+                          !strcmp(sub, "hotwater") || !strcmp(sub, "rename") || !strcmp(sub, "history");
     if (per_zone && (argc < 3 || parse_addr(argv[2], &a))) {
         return 1;
     }
@@ -173,6 +173,8 @@ static int cmd_screen(int argc, char **argv)
         ui_show_schedule((uint8_t)a, sub[0] == 't');
     } else if (strcmp(sub, "hotwater") == 0) {
         ui_show_hotwater((uint8_t)a);
+    } else if (strcmp(sub, "history") == 0) {
+        ui_show_history((uint8_t)a);
     } else if (strcmp(sub, "rename") == 0) {
         ui_show_rename((uint8_t)a);
     } else if (strcmp(sub, "settings") == 0) {
@@ -204,9 +206,9 @@ void ui_register_commands(void)
           .func = cmd_tz },
         { .command = "display", .help = "Display: status (default), timeout <s>, backlight on|off, restart",
           .hint = "[status|timeout|backlight|restart]", .func = cmd_display },
-        { .command = "screen", .help = "Show a screen: dash, zone|schedule|timer|hotwater|rename <addr>, settings, "
-                                       "zones, diag, system, matter",
-          .hint = "[dash|zone|schedule|timer|hotwater|rename|settings|zones|diag|system|matter]",
+        { .command = "screen", .help = "Show a screen: dash, zone|history|schedule|timer|hotwater|rename <addr>, "
+                                       "settings, zones, diag, system, matter",
+          .hint = "[dash|zone|history|schedule|timer|hotwater|rename|settings|zones|diag|system|matter]",
           .func = cmd_screen },
     };
     for (size_t i = 0; i < sizeof cmds / sizeof cmds[0]; i++) {

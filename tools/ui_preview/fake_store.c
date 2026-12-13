@@ -86,6 +86,7 @@ void fake_load_house(void)
     put(11, "Landing", 181, 18, HM_MODE_HEAT, false);
     put(12, "Conservatory", 141, 12, HM_MODE_HEAT, false);
     s_z[11].error_code = 0xE0;
+    fake_hist_load(s_z, s_used);
     s_dirty = 0xFFFFFFFFu;
 }
 

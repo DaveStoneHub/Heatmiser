@@ -1,5 +1,6 @@
 /* Zone detail: the setpoint dial, mode, hold, key lock and the stat's details
- * for one zone, with ways to its schedule and to rename it. In Frost the dial
+ * for one zone, with ways to its schedule and to rename it, and a line of the
+ * last 24 hours' room temperature that opens its history. In Frost the dial
  * sets the frost temperature; in Heat, tapping the frost row does. */
 #include <stdio.h>
 #include <string.h>
@@ -9,12 +10,19 @@
 #define DIAL      300
 #define ARC_W     16
 #define LEFT_W    400
+#define SPARK_H   50
+#define SPARK_PTS 96        /* 24 h in 15-minute steps */
 
 static lv_obj_t *s_scr, *s_title, *s_state;
 static lv_obj_t *s_left, *s_arc, *s_set, *s_set_deg, *s_set_cap, *s_now, *s_minus, *s_plus;
 static lv_obj_t *s_mode[3], *s_hold[4];
 static lv_obj_t *s_info_val[4], *s_info_key[4];
 static lv_obj_t *s_lock, *s_sched, *s_range, *s_frost_row, *s_frost_go;
+static lv_obj_t *s_spark, *s_spark_range;
+static int16_t s_sp[SPARK_PTS];     /* x10, ZH_ABSENT for none */
+static int s_sp_lo, s_sp_hi;
+static uint32_t s_sp_ver;
+static uint8_t s_sp_addr;
 static bool s_dial_frost; /* the dial is set up for the frost temperature */
 static bool s_updating; /* setting widgets from the store, not from a touch */
 
@@ -83,6 +91,92 @@ static void lock_event(lv_event_t *e)
     if (ui_zone(ui_cur_addr, &v)) {
         ui_report(zone_store_set_lock(ui_cur_addr, !zone_view_shown_lock(&v)), "Key lock");
         refresh_me();
+    }
+}
+
+static void history_event(lv_event_t *e)
+{
+    (void)e;
+    ui_dial_flush();
+    ui_show_history(ui_cur_addr);
+}
+
+/* The last 24 hours as 15-minute averages, for the sparkline. */
+static void spark_load(void)
+{
+    static zh_sample_t *day; /* PSRAM on the board */
+    if (!day && !(day = lv_malloc(ZH_DAY_N * sizeof *day))) {
+        return;
+    }
+    s_sp_addr = ui_cur_addr;
+    s_sp_ver = zone_store_hist_version();
+    s_sp_lo = INT16_MAX;
+    s_sp_hi = INT16_MIN;
+    const bool ok = zone_store_hist_day(ui_cur_addr, day, ZH_DAY_N, NULL);
+    const int per = ZH_DAY_N / SPARK_PTS;
+    for (int i = 0; i < SPARK_PTS; i++) {
+        int32_t sum = 0;
+        int n = 0;
+        for (int k = 0; ok && k < per; k++) {
+            const int16_t t = day[i * per + k].t10;
+            if (t != ZH_ABSENT) {
+                sum += t;
+                n++;
+            }
+        }
+        s_sp[i] = n ? (int16_t)(sum / n) : ZH_ABSENT;
+        if (n) {
+            s_sp_lo = s_sp[i] < s_sp_lo ? s_sp[i] : s_sp_lo;
+            s_sp_hi = s_sp[i] > s_sp_hi ? s_sp[i] : s_sp_hi;
+        }
+    }
+    if (s_sp_lo > s_sp_hi) {
+        lv_label_set_text(s_spark_range, "No readings");
+    } else {
+        char lo[16], hi[16];
+        ui_fmt_temp(lo, sizeof lo, (int16_t)s_sp_lo);
+        ui_fmt_temp(hi, sizeof hi, (int16_t)s_sp_hi);
+        lv_label_set_text_fmt(s_spark_range, "%s to %s", lo, hi);
+    }
+    lv_obj_invalidate(s_spark);
+}
+
+static void spark_draw(lv_event_t *e)
+{
+    if (s_sp_lo > s_sp_hi) {
+        return;
+    }
+    lv_layer_t *layer = lv_event_get_layer(e);
+    lv_area_t a;
+    lv_obj_get_content_coords(s_spark, &a);
+    const int w = lv_area_get_width(&a), h = lv_area_get_height(&a) - 4;
+    /* At least 2 degrees tall, so a steady room draws a calm line. */
+    int lo = s_sp_lo, hi = s_sp_hi;
+    if (hi - lo < 20) {
+        lo = (lo + hi) / 2 - 10;
+        hi = lo + 20;
+    }
+    lv_draw_line_dsc_t d;
+    lv_draw_line_dsc_init(&d);
+    d.color = C_ACCENT;
+    d.width = 2;
+    d.round_start = d.round_end = 1;
+    bool have = false;
+    for (int i = 0; i < SPARK_PTS; i++) {
+        if (s_sp[i] == ZH_ABSENT) {
+            have = false;
+            continue;
+        }
+        const lv_value_precise_t x = a.x1 + i * (w - 1) / (SPARK_PTS - 1);
+        const lv_value_precise_t y = a.y1 + 2 + (hi - s_sp[i]) * h / (hi - lo);
+        if (have) {
+            d.p2.x = x;
+            d.p2.y = y;
+            lv_draw_line(layer, &d);
+        }
+        d.p1.x = x;
+        d.p1.y = y;
+        have = true;
     }
 }
 
@@ -258,6 +352,9 @@ static void zone_refresh(uint32_t dirty)
 static void zone_tick(void)
 {
     zone_view_t v;
+    if (ui_cur_addr && (ui_cur_addr != s_sp_addr || zone_store_hist_version() != s_sp_ver)) {
+        spark_load();
+    }
     if (!ui_cur_addr || !ui_zone(ui_cur_addr, &v) || !v.have) {
         return;
     }
@@ -269,6 +366,7 @@ static void zone_tick(void)
 void zone_scr_open(uint8_t addr)
 {
     ui_cur_addr = addr;
+    s_sp_addr = 0; /* the sparkline loads on the first tick */
 }
 
 static lv_obj_t *wide_btn(lv_obj_t *parent, const char *text, lv_event_cb_t cb, void *user)
@@ -369,6 +467,7 @@ static lv_obj_t *zone_create(void)
     lv_obj_set_width(info, LV_PCT(100));
     lv_obj_set_flex_grow(info, 1);
     lv_obj_set_style_pad_hor(info, 14, 0);
+    lv_obj_set_style_pad_ver(info, 6, 0);
     lv_obj_set_flex_flow(info, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(info, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     for (int i = 0; i < 4; i++) {
@@ -389,6 +488,31 @@ static lv_obj_t *zone_create(void)
             lv_obj_align(s_info_val[i], LV_ALIGN_RIGHT_MID, -22, 0);
         }
     }
+
+    /* The last 24 hours: tap for the history. */
+    lv_obj_t *spark = ui_panel(right);
+    lv_obj_set_size(spark, LV_PCT(100), SPARK_H);
+    lv_obj_set_style_pad_hor(spark, 14, 0);
+    lv_obj_set_style_pad_ver(spark, 6, 0);
+    lv_obj_add_flag(spark, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_color(spark, C_PRESSED, LV_STATE_PRESSED);
+    lv_obj_add_event_cb(spark, history_event, LV_EVENT_CLICKED, NULL);
+    lv_obj_set_flex_flow(spark, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(spark, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(spark, 12, 0);
+    lv_obj_t *words = ui_box(spark);
+    lv_obj_set_size(words, 112, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(words, LV_FLEX_FLOW_COLUMN);
+    lv_obj_remove_flag(words, LV_OBJ_FLAG_CLICKABLE);
+    ui_caption(words, "LAST 24 H");
+    s_spark_range = ui_label(words, F_BODY, C_MUTED, "");
+    s_spark = ui_box(spark);
+    lv_obj_set_height(s_spark, LV_PCT(100));
+    lv_obj_set_flex_grow(s_spark, 1);
+    lv_obj_remove_flag(s_spark, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(s_spark, spark_draw, LV_EVENT_DRAW_MAIN_END, NULL);
+    ui_label(spark, &hm_icon_18, C_ACCENT, HM_ICON_NEXT);
+    s_sp_addr = 0;
 
     lv_obj_t *bottom = ui_row(right, GAP);
     s_lock = wide_btn(bottom, "", lock_event, NULL);

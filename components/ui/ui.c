@@ -11,6 +11,7 @@ static const ui_screen_ops_t *const s_ops[UI_SCREEN_COUNT] = {
     [UI_SCREEN_RENAME] = &ui_rename_ops,     [UI_SCREEN_SETTINGS] = &ui_settings_ops,
     [UI_SCREEN_ZONES] = &ui_zones_ops,       [UI_SCREEN_DIAG] = &ui_diag_ops,
     [UI_SCREEN_SYSTEM] = &ui_system_ops,     [UI_SCREEN_MATTER] = &ui_matter_ops,
+    [UI_SCREEN_HISTORY] = &ui_hist_ops,
 };
 static lv_obj_t *s_scr[UI_SCREEN_COUNT];
 static ui_screen_t s_screen = UI_SCREEN_DASH;
@@ -752,6 +753,14 @@ void ui_show_schedule(uint8_t addr, bool hot_water)
     }
 }
 
+void ui_show_history(uint8_t addr)
+{
+    if (zone_exists(addr)) {
+        hist_open(addr);
+        show(UI_SCREEN_HISTORY);
+    }
+}
+
 void ui_show_hotwater(uint8_t addr)
 {
     if (zone_exists(addr)) {
@@ -811,7 +820,7 @@ static void refresh_timer(lv_timer_t *t)
         ui_refresh(dirty);
         /* A zone screen whose zone was removed goes back to the dashboard. */
         if ((dirty & ZONE_DIRTY_LIST) &&
-            (s_screen == UI_SCREEN_ZONE || s_screen == UI_SCREEN_SCHEDULE ||
+            (s_screen == UI_SCREEN_ZONE || s_screen == UI_SCREEN_SCHEDULE || s_screen == UI_SCREEN_HISTORY ||
              s_screen == UI_SCREEN_HOTWATER || s_screen == UI_SCREEN_RENAME) &&
             !zone_exists(ui_cur_addr)) {
             ui_show_dash();
