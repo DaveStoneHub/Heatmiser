@@ -14,7 +14,6 @@
 #define H 480
 #define SCHED_FIELD_X 105
 #define SCHED_FIELD_Y 193
-#define ACCENT_Y 440        /* the accent swatches, with Settings scrolled to the end */
 
 static uint16_t s_fb[W * H];
 static uint32_t s_ms;
@@ -284,9 +283,7 @@ int main(int argc, char **argv)
     shot("18c-settings-frost-sent");
     run(4600);                     /* the toast goes */
     ui_show_settings();
-    drag(400, 400, 300);           /* the accent colours scroll up */
-    shot("18d-settings-scrolled");
-    tap(312 + ((accent + 1) % UI_ACCENT_COUNT) * 74, ACCENT_Y);   /* the next accent swatch */
+    tap(312 + ((accent + 1) % UI_ACCENT_COUNT) * 74, 444);   /* the next accent swatch */
     shot("19b-settings-accent");
     ui_show_zone(1);
     shot("19c-zone-new-accent");
@@ -314,7 +311,7 @@ int main(int argc, char **argv)
     snprintf(s_ota.latest, sizeof s_ota.latest, "v0.6.1");
     run(1200);
     shot("23b-system-update");
-    tap(600, 440);                 /* Install v0.6.1 */
+    tap(300, 440);                 /* Install v0.6.1 */
     shot("23c-system-install");
     tap(20, 20);                   /* outside the box closes it */
     s_ota.state = UI_OTA_DOWNLOADING;

@@ -1,7 +1,7 @@
 /* Settings: six setting tiles (timezone, units, poll interval, master
  * address, display timeout, PIN), the other screens, actions for every zone
- * (sync clocks, holiday, frost temperature, clear history, factory reset)
- * and the accent colour. */
+ * (sync clocks, holiday, frost temperature) and the accent colour. Clear
+ * history and factory reset are on the System screen. */
 #include <stdio.h>
 #include <string.h>
 
@@ -324,37 +324,6 @@ static void frost_event(lv_event_t *e)
     ui_btn_kind(send, UI_BTN_SOLID);
 }
 
-static void do_reset(void *arg)
-{
-    (void)arg;
-    ui_platform_factory_reset();
-}
-
-static void reset_event(lv_event_t *e)
-{
-    (void)e;
-    ui_confirm("Factory reset?",
-               "The bridge forgets its zones, names, Wi-Fi, Matter pairings and settings, then restarts. "
-               "The thermostats keep their own settings and schedules.",
-               "Reset", do_reset, NULL);
-}
-
-static void do_clear_history(void *arg)
-{
-    (void)arg;
-    zone_store_hist_clear(0);
-    ui_toast("Temperature history cleared for every zone");
-}
-
-static void history_event(lv_event_t *e)
-{
-    (void)e;
-    ui_confirm("Clear history?",
-               "The bridge forgets the room temperature history of every zone, on the screen and on flash. "
-               "Recording starts again at once.",
-               "Clear", do_clear_history, NULL);
-}
-
 static void back_event(lv_event_t *e)
 {
     (void)e;
@@ -428,10 +397,6 @@ static lv_obj_t *settings_create(void)
     lv_obj_t *body = ui_body(s_scr);
     lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(body, GAP, 0);
-    /* A little taller than the screen: the accent colours scroll up. */
-    lv_obj_add_flag(body, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_scroll_dir(body, LV_DIR_VER);
-    lv_obj_set_style_pad_bottom(body, PAD, 0);
 
     lv_obj_t *grid = ui_box(body);
     lv_obj_set_size(grid, LV_PCT(100), LV_SIZE_CONTENT);
@@ -455,9 +420,6 @@ static lv_obj_t *settings_create(void)
     wide_btn(r2, HM_ICON_CLOCK "  Sync clocks now", sync_event, NULL);
     wide_btn(r2, HM_ICON_PALM "  Holiday, all zones", holiday_event, NULL);
     wide_btn(r2, HM_ICON_SNOW "  Frost, all zones", frost_event, NULL);
-    lv_obj_t *r3 = ui_row(body, GAP);
-    wide_btn(r3, HM_ICON_TRASH "  Clear history", history_event, NULL);
-    ui_btn_kind(wide_btn(r3, HM_ICON_RESET "  Factory reset", reset_event, NULL), UI_BTN_DANGER);
 
     accent_row(body);
     return s_scr;
