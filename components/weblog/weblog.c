@@ -13,7 +13,7 @@
 #include "sdkconfig.h"
 #include "weblog_ring.h"
 
-#define LINE_MAX 320
+#define WL_LINE_MAX 320
 
 static const char *TAG = "weblog";
 
@@ -24,10 +24,10 @@ static uint32_t s_boot_id;
 static uint32_t s_dropped;
 
 /* The line being put together: ESP_LOG may hand a line over in pieces. */
-static char s_line[LINE_MAX];
+static char s_line[WL_LINE_MAX];
 static size_t s_len;
 static bool s_in_esc; /* inside an ANSI colour sequence */
-static char s_fmt[LINE_MAX];
+static char s_fmt[WL_LINE_MAX];
 
 static bool lock(void)
 {
