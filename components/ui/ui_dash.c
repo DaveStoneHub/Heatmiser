@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Dashboard: a tile per zone, 4 across and 3 down, scrolling past 12, with a
  * hot water tile after each PRT/HW-N. Tap a tile for the zone (or the hot
  * water screen); long-press a zone for a quick +/- of its setpoint (or frost

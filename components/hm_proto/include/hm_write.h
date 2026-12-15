@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * Heatmiser V3 RS485 writes: one function group per frame (protocol V3.9,
  * section 3.2), and the read-back check that confirms a write took.

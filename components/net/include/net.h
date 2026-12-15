@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * Wi-Fi station and the clock: joins the saved network at boot, reconnects
  * with back-off, syncs time over SNTP and applies the saved timezone.

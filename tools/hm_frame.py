@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """
 Build or check Heatmiser V3 frames on the PC (CRC-16/CCITT-FALSE, low byte first).
 

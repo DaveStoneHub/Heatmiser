@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * Waveshare ESP32-S3-Touch-LCD-7: the 800 x 480 RGB panel, GT911 touch and
  * the CH422G IO expander that drives the backlight and the reset lines,

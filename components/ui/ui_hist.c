@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Room temperature history for one zone: the last 24 hours, 7 days or 30
  * days as a graph, with the setpoint, the times the stat called for heat
  * and the low, high and heating time over the span.

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Milestone 4 and 5 console: matter status, pair, remove; hw (hot water). */
 #include <stdio.h>
 #include <stdlib.h>

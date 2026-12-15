@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Host tests for the zone view (components/zone_store/zone_view.c). */
 #include <string.h>
 

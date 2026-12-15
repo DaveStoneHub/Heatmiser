@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * RS485 transport for the Heatmiser V3 bus: one request, one reply, with
  * timing captured for bring-up. Thread safe; transactions are serialised.

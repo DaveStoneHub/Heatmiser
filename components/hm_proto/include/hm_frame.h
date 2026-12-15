@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * Heatmiser V3 RS485 frames (protocol V3.9, chapter 3).
  *

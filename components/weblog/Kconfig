@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 menu "Heatmiser web console"
 
     config HM_WEB_CONSOLE

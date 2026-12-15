@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* LVGL 9 configuration for the desktop UI preview. Anything not set here
  * takes LVGL's default; keep it in step with sdkconfig.defaults. */
 #ifndef LV_CONF_H

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Host tests for the bus scheduler, against simulated stats on a simulated
  * bus with a simulated clock. */
 #include <stdlib.h>

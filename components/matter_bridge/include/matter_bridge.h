@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * The Matter side of the bridge: one Matter node (root endpoint 0, an
  * Aggregator on endpoint 1) with a bridged Thermostat endpoint for each zone,

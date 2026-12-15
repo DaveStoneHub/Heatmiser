@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * The bus task: runs the hm_sched scheduler on the RS485 bus. It owns the
  * polling; other tasks queue writes, start scans and read state through the

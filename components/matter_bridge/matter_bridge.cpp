@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * Matter bridge: root node, Aggregator, and one bridged Thermostat endpoint
  * per zone, plus an On/Off Plug-in Unit for a PRTHW's hot water (design doc,

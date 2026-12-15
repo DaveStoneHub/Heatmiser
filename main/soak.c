@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * Soak test for the milestone gate: read one stat's full DCB repeatedly and
  * count every failure. Runs in its own task so the console stays usable.

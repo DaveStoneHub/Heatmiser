@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Schedule: a zone's comfort levels (four times and temperatures a day), or a
  * PRT/HW-N's hot water timer (four on and off times), for each programme day
  * (Weekdays and Weekend in 5/2 mode, Mon to Sun in 7-day mode), with a

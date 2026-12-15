@@ -139,6 +139,10 @@ jobs:
           idf.py set-target esp32s3
           idf.py build
           if command -v ccache >/dev/null; then ccache -s; fi
+          # The release's licence bundle builds from this tree too.
+          tools/collect_notices.sh build/heatmiser_bridge_licenses.zip
+          python3 -m zipfile -l build/heatmiser_bridge_licenses.zip
+          python3 -c "import zipfile;print(zipfile.ZipFile('build/heatmiser_bridge_licenses.zip').read('licenses/build/COMPONENTS.txt').decode())"
 
   tools:
     name: PC tools
@@ -156,3 +160,12 @@ jobs:
         run: python tools/week_logger.py --self-test
       - name: OTA server compiles
         run: python -m py_compile tools/ota_serve.py
+      - name: Every source file has an SPDX licence header
+        run: |
+          missing=$(git ls-files '*.c' '*.h' '*.cpp' '*.py' '*.sh' '*CMakeLists.txt' '*Kconfig' |
+            while read -r f; do head -n 3 "$f" | grep -q 'SPDX-License-Identifier:' || echo "$f"; done)
+          if [ -n "$missing" ]; then
+            echo "::error::No SPDX-License-Identifier in the first 3 lines of:"
+            echo "$missing"
+            exit 1
+          fi

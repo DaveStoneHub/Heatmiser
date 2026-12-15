@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * LVGL's heap in PSRAM (CONFIG_LV_USE_CUSTOM_MALLOC). Every widget, style and
  * label text lives here instead of in internal RAM, which Wi-Fi, BLE and

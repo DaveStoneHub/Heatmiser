@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Minimal PNG writer (stored deflate blocks, no compression library). */
 #include <stdint.h>
 #include <stdio.h>

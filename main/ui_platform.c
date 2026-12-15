@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* The UI's hooks into the board, Wi-Fi and storage. */
 #include <stdio.h>
 #include <string.h>

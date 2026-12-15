@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * The web console's log history: whole lines of text in a fixed circular
  * buffer, oldest lines dropped to make room. Plain C with no ESP-IDF

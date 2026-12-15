@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Display glue: the UI console, the saved screen timeout and accent colour. */
 #pragma once
 #include <stdint.h>

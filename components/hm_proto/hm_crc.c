@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "hm_crc.h"
 
 /* 256-entry table for poly 0x1021, MSB first. Generated once at first use so

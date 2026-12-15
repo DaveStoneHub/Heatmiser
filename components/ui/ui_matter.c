@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Matter: the pairing QR code and manual code, whether a controller can pair
  * now, and the controllers (fabrics) the bridge has joined, with a button to
  * let another one pair and one to forget each. */

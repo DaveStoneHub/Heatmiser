@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Host tests for the zone view to Matter mapping (components/matter_bridge/matter_map.c). */
 #include <string.h>
 

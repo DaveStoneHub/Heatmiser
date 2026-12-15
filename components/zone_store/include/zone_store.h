@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * The zone store: the bridge's list of zones (stats) with their names, and a
  * live view of each one, between the bus task, the screen and Matter.

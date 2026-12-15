@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * Heatmiser bridge: the RS485 poller (milestones 1 and 2) with the zone store,
  * the touchscreen (milestone 3), the Matter bridge (milestones 4 and 5), and

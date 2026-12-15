@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
 # Regenerate the UI's fonts (components/ui/fonts) for the Copper design:
 # Barlow Condensed numerals, Manrope labels and Lucide line icons.
 # Needs Node.js and the npm registry:  tools/gen_fonts.sh
@@ -37,6 +38,10 @@ conv() { # name size font range [fallback]
     sed -i "0,/^#ifndef HM_/s//extern const lv_font_t $5;\n\n&/" "$OUT/$1.c"
     grep -q "\.fallback = &$5," "$OUT/$1.c"
   fi
+  # A converted font keeps its font's licence (components/ui/fonts/OFL.txt
+  # and LICENSE-Lucide.txt), not the project's.
+  case "$1" in hm_icon_*) lic=ISC ;; *) lic=OFL-1.1 ;; esac
+  sed -i "1i /* SPDX-License-Identifier: $lic */" "$OUT/$1.c"
 }
 
 lower() { # name px: drop every glyph px below the baseline, so an icon mixed

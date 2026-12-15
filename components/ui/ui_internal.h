@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Shared between the UI's source files: the look (colours and accent theme), shared widgets and
  * each screen's entry points. */
 #pragma once

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """
 Week logger for the milestone 6 gate: a full week running without
 intervention.

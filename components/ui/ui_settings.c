@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Settings: six setting tiles (timezone, units, poll interval, master
  * address, display timeout, PIN), the other screens, actions for every zone
  * (sync clocks, holiday, frost temperature) and the accent colour. Clear

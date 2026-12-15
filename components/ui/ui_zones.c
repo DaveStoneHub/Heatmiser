@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Zones and scan: the bus scan with a grid of the 32 addresses on the left,
  * and the zone list on the right, where a zone can be renamed, identified
  * (its padlock blinks) or removed. */

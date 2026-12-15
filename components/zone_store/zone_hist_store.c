@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * Room temperature history on the board: one zh_stat_t per zone in PSRAM,
  * fed from the zone store's poller listener, a minute timer that closes

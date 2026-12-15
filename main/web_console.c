@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * The web console (issue #48): a read-only debug page on the LAN, so a unit
  * in production can be looked at without a USB cable.
