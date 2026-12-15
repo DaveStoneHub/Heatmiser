@@ -65,6 +65,12 @@ if [ -d "$MC" ]; then
     c=${c%/}; name=$(basename "$c")
     ver=$(field "$c/idf_component.yml" version)
     lic=$(field "$c/idf_component.yml" license)
+    if [ -z "$lic" ]; then
+      # No licence field: take it from the sources' SPDX headers.
+      lic=$(grep -rhoE 'SPDX-License-Identifier: *[A-Za-z0-9.+-]+' \
+              --include='*.c' --include='*.h' --include='*.cpp' "$c" 2>/dev/null |
+            sed 's/.*: *//' | sort -u | paste -sd, - || true)
+    fi
     if grab "$c" "$name"; then
       row "$name" "$ver" "$lic" "build/$name/"
     elif [ "$lic" = Apache-2.0 ]; then

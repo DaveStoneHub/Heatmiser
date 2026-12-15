@@ -142,6 +142,7 @@ jobs:
           # The release's licence bundle builds from this tree too.
           tools/collect_notices.sh build/heatmiser_bridge_licenses.zip
           python3 -m zipfile -l build/heatmiser_bridge_licenses.zip
+          python3 -c "import zipfile;print(zipfile.ZipFile('build/heatmiser_bridge_licenses.zip').read('licenses/build/COMPONENTS.txt').decode())"
 
   tools:
     name: PC tools
