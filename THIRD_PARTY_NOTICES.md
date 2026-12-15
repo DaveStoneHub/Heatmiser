@@ -33,7 +33,11 @@ page and in each component's source.
 Every release has a `heatmiser_bridge_licenses.zip` next to the firmware. It
 holds this file, `LICENSE`, `NOTICE`, the licence texts above, and the
 licence and NOTICE files collected from the exact ESP-IDF and managed
-components that release was built with (`tools/collect_notices.sh`).
+components that release was built with (`tools/collect_notices.sh`), and
+`build/COMPONENTS.txt`, which lists every one of those components with its
+version and licence. Some (the esp-bsp components, and the Matter SDK inside
+esp-matter) ship no licence file of their own; they are Apache-2.0, the same
+text as `LICENSE`.
 
 ## Not covered by this project's licence
 
