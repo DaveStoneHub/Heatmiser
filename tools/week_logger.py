@@ -17,7 +17,8 @@ a summary and a verdict. The gate fails on:
 Stats offline, failed writes, Wi-Fi drops and Matter controllers are
 reported for you to judge, and so are the HMBRIDGE-BADRX lines (one per
 failed bus frame, from v0.6.1): per stat, by reason, with what the late
-tails and timings say about the cause.
+tails and timings say about the cause. HMBRIDGE-RXFIXED lines (replies
+that lost their first byte and were put right) are counted per stat too.
 
 If Windows drops the USB serial port (sleep, a USB power saving or a driver
 reset), the logger notes it, waits for the port to come back and carries on.
@@ -106,6 +107,13 @@ class Tracker:
             a = num(d, 'addr')
             self.bad.setdefault(a, BadStat(a)).add(d)
             return 'BADRX'
+        if line.startswith('HMBRIDGE-RXFIXED'):
+            d = kv(ANSI.sub('', line))
+            b = self.bad.setdefault(num(d, 'addr'), BadStat(num(d, 'addr')))
+            b.fixed += 1
+            b.name = d.get('name', b.name)
+            b.model = d.get('model', b.model)
+            return 'RXFIXED'
         if 'notice:' in line:
             self.notices += 1
             return 'NOTICE'
@@ -191,6 +199,9 @@ class Tracker:
             lines = sum(b.total for b in self.bad.values())
             frames = sum(b.total - b.reasons.get('timeout', 0) for b in self.bad.values())
             print(f'Failed frames logged (HMBRIDGE-BADRX): {lines}, {frames} of them not timeouts')
+            fixed = sum(b.fixed for b in self.bad.values())
+            if fixed:
+                print(f'Replies that lost their first byte and were put right (HMBRIDGE-RXFIXED): {fixed}')
             if self.last and self.first:
                 grew = sum(num(self.last, k) - num(self.first, k) for k in ('crc', 'bad'))
                 print(f'  crc + bad grew by {grew} over the log (fewer lines than that: some were '
@@ -228,6 +239,7 @@ class BadStat:
         self.max_gap_us = 0
         self.diffs = []           # data bytes differing from the last good DCB
         self.retry_failed = 0     # failures on a retry (the first try failed too)
+        self.fixed = 0            # HMBRIDGE-RXFIXED: lost first byte, put right
 
     def add(self, d):
         self.total += 1
@@ -274,7 +286,8 @@ class BadStat:
 
     def report(self):
         reasons = ', '.join(f'{r} {k}' for r, k in sorted(self.reasons.items(), key=lambda x: -x[1]))
-        rows = [f'stat {self.addr} "{self.name}" {self.model}: {self.total} ({reasons})',
+        rows = [f'stat {self.addr} "{self.name}" {self.model}: {self.total} failed ({reasons or "none"}), '
+                f'{self.fixed} put right',
                 f'  late tail {self.late}, whole with it {self.joined_ok}, uart errors {self.uart_err}, '
                 f'longest gap in a reply {self.max_gap_us / 1000:.1f} ms, failed on retry {self.retry_failed}']
         if self.cut_at:
@@ -501,6 +514,10 @@ def self_test():
     assert t.bad[4].name == 'Kitchen' and t.bad[7].retry_failed == 1
     assert any('paused' in h for h in t.bad[4].hints())
     assert strip('\x1b[0;33mW (12) hm_poll: HMBRIDGE-BADRX addr=4').startswith('HMBRIDGE-BADRX')
+    t.feed('HMBRIDGE-RXFIXED addr=3 name="Kitchen" model=PRT/HW len=108 turn_us=9124 uart_err=0 t_ms=1\x1b[0m',
+           t0 + 20)
+    assert t.bad[3].fixed == 1 and t.bad[3].total == 0 and t.bad[3].name == 'Kitchen'
+    assert t.bad[3].report()[0].startswith('stat 3 "Kitchen" PRT/HW: 0 failed (none), 1 put right')
     print('self-test passed')
     return 0
 

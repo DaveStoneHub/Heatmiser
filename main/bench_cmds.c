@@ -271,8 +271,8 @@ static int cmd_stats(int argc, char **argv)
     hm_bus_counters(&c);
     printf("Bus since boot/reset: txns=%" PRIu32 " ok=%" PRIu32 " timeout=%" PRIu32
            " partial=%" PRIu32 " crc=%" PRIu32 " bad_other=%" PRIu32 " echo_only=%" PRIu32
-           " uart_err=%" PRIu32 "\n",
-           c.txns, c.ok, c.timeout, c.partial, c.crc, c.bad_other, c.echo_only, c.uart_errors);
+           " uart_err=%" PRIu32 " repaired=%" PRIu32 "\n",
+           c.txns, c.ok, c.timeout, c.partial, c.crc, c.bad_other, c.echo_only, c.uart_errors, c.repaired);
     if (argc > 1 && strcmp(argv[1], "reset") == 0) {
         hm_bus_counters_reset();
         printf("Counters reset.\n");

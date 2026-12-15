@@ -49,7 +49,7 @@ static void print_bad(void)
     for (int r = 0; r < HM_BADRX_REASONS; r++) {
         printf(" %s", hm_badrx_reason_str((hm_badrx_reason_t)r));
     }
-    printf("  late joined uart_err max_gap_ms\n");
+    printf("  late joined uart_err max_gap_ms  fixed\n");
     bool any = false;
     for (uint8_t a = 1; a <= 32; a++) {
         hm_badrx_t b;
@@ -63,13 +63,14 @@ static void print_bad(void)
         for (int r = 0; r < HM_BADRX_REASONS; r++) {
             printf(" %*" PRIu32, (int)strlen(hm_badrx_reason_str((hm_badrx_reason_t)r)), b.n[r]);
         }
-        printf("  %4" PRIu32 " %6" PRIu32 " %8" PRIu32 " %10.1f\n", b.late, b.joined_ok, b.uart_errors,
-               b.max_gap_us / 1000.0);
+        printf("  %4" PRIu32 " %6" PRIu32 " %8" PRIu32 " %10.1f  %5" PRIu32 "\n", b.late, b.joined_ok,
+               b.uart_errors, b.max_gap_us / 1000.0, b.repaired);
     }
     if (!any) {
         printf("No stats added.\n");
     }
-    printf("Each failure also logs one HMBRIDGE-BADRX line with its bytes.\n");
+    printf("Each failure also logs one HMBRIDGE-BADRX line with its bytes. 'fixed' counts good\n"
+           "replies that had lost their first byte (HMBRIDGE-RXFIXED); they are not failures.\n");
 }
 
 static void print_status(void)

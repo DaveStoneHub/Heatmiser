@@ -75,6 +75,41 @@ static void trace(bool tx, hm_xfer_t r, const uint8_t *b, size_t len, uint32_t t
 
 /* ---- scheduler I/O ------------------------------------------------------ */
 
+static void io_lock(void *ctx);
+static void io_unlock(void *ctx);
+
+/* A reply that lost its first byte and was used once it was put back and its
+ * CRC passed (issue #52). Not a failure, but kept visible: one short line
+ * and a per-stat count. */
+static void note_repaired(uint8_t stat, const hm_txn_t *t)
+{
+    uint8_t model = 0xFF;
+    if (stat >= 1 && stat <= HM_SCHED_MAX_STATS) {
+        io_lock(NULL);
+        const hm_stat_t *st = &s_sched->stats[stat - 1];
+        if (st->used && st->have_dcb) {
+            model = st->dcb[HM_IDX_MODEL];
+        }
+        io_unlock(NULL);
+        if (s_bad) {
+            portENTER_CRITICAL(&s_trace_mux);
+            s_bad[stat - 1].repaired++;
+            portEXIT_CRITICAL(&s_trace_mux);
+        }
+    }
+    char name[24] = "";
+    if (s_namer && !s_namer(stat, name, sizeof name)) {
+        name[0] = 0;
+    }
+    for (char *p = name; *p; p++) {
+        if (*p == '"') *p = '\'';
+    }
+    ESP_LOGW(TAG, "HMBRIDGE-RXFIXED addr=%u name=\"%s\" model=%s len=%u turn_us=%ld%s uart_err=%u "
+             "t_ms=%lu", stat, name, model == 0xFF ? "unknown" : hm_model_str(model),
+             (unsigned)t->rx_len, (long)t->turnaround_us, t->turnaround_from_edge ? "" : "~",
+             (unsigned)t->uart_errors, (unsigned long)(esp_timer_get_time() / 1000));
+}
+
 static hm_xfer_t io_xfer(void *ctx, const uint8_t *req, size_t req_len, uint8_t stat,
                          uint32_t timeout_ms, hm_reply_t *reply)
 {
@@ -90,6 +125,9 @@ static hm_xfer_t io_xfer(void *ctx, const uint8_t *req, size_t req_len, uint8_t 
         case HM_TXN_OK:
             *reply = t->reply; /* data points into t->rx, valid until the next call */
             r = HM_XFER_OK;
+            if (t->repaired) {
+                note_repaired(stat, t);
+            }
             break;
         case HM_TXN_TIMEOUT:
         case HM_TXN_ECHO_ONLY:
@@ -107,8 +145,6 @@ static hm_xfer_t io_xfer(void *ctx, const uint8_t *req, size_t req_len, uint8_t 
     return r;
 }
 
-static void io_lock(void *ctx);
-static void io_unlock(void *ctx);
 
 static hm_badrx_reason_t bad_reason(const hm_fail_t *f, const hm_txn_t *t, bool valid)
 {

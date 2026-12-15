@@ -108,6 +108,27 @@ hm_status_t hm_parse_reply(const uint8_t *buf, size_t len, uint8_t expect_master
     return HM_OK;
 }
 
+size_t hm_repair_lost_dst(uint8_t *buf, size_t len, size_t cap, uint8_t expect_master,
+                          uint8_t expect_stat, hm_reply_t *out)
+{
+    if (!buf || !out || len < HM_WRITE_REPLY_LEN - 1 || len + 1 > cap || len + 1 > HM_MAX_FRAME ||
+        buf[0] == expect_master) {
+        return 0;
+    }
+    /* With the first byte gone, buf[0..1] is the length field. */
+    if (((size_t)buf[0] | ((size_t)buf[1] << 8)) != len + 1) {
+        return 0;
+    }
+    memmove(&buf[1], buf, len);
+    buf[0] = expect_master;
+    if (hm_parse_reply(buf, len + 1, expect_master, expect_stat, out) == HM_OK) {
+        return len + 1;
+    }
+    memmove(buf, &buf[1], len); /* not it: put the bytes back as they came */
+    memset(out, 0, sizeof(*out));
+    return 0;
+}
+
 const char *hm_status_str(hm_status_t st)
 {
     switch (st) {

@@ -327,6 +327,63 @@ static void test_parse_read_reply(void)
     CHECK_EQ(hm_parse_reply(f, len, 0x81, 0, &r), HM_OK); /* any source */
 }
 
+/* Issue #52: the Kitchen PRT/HW-N reply arrived without its first byte:
+ * rx[107]=6C.00.03.00.00.00.61.00.00.61.00.16.04... (the bus log). */
+static void test_repair_lost_dst(void)
+{
+    uint8_t dcb[97], f[HM_MAX_FRAME], g[HM_MAX_FRAME];
+    memset(dcb, 0, sizeof dcb);
+    dcb[1] = 97;
+    dcb[3] = 0x16;
+    dcb[4] = HM_MODEL_PRTHW;
+    dcb[11] = 3;
+    size_t len = make_reply(f, 0x81, 3, 0, dcb, sizeof dcb);
+    CHECK_EQ(len, 108);
+    static const uint8_t seen[13] = {0x6C, 0x00, 0x03, 0x00, 0x00, 0x00, 0x61, 0x00, 0x00, 0x61,
+                                     0x00, 0x16, 0x04};
+    CHECK(memcmp(&f[1], seen, sizeof seen) == 0);
+
+    hm_reply_t r;
+    memcpy(g, &f[1], len - 1);
+    CHECK_EQ(hm_parse_reply(g, len - 1, 0x81, 3, &r), HM_ERR_LEN); /* as logged: want=768 */
+    CHECK_EQ(hm_reply_frame_len(g, len - 1), 768);
+    CHECK_EQ(hm_repair_lost_dst(g, len - 1, sizeof g, 0x81, 3, &r), len);
+    CHECK(memcmp(g, f, len) == 0);
+    CHECK_EQ(r.count, 97);
+    CHECK(r.data == &g[9]);
+
+    /* A damaged byte as well: not repaired, bytes left as they came. */
+    memcpy(g, &f[1], len - 1);
+    g[50] ^= 0x10;
+    uint8_t before[HM_MAX_FRAME];
+    memcpy(before, g, len - 1);
+    CHECK_EQ(hm_repair_lost_dst(g, len - 1, sizeof g, 0x81, 3, &r), 0);
+    CHECK(memcmp(g, before, len - 1) == 0);
+
+    /* From another stat, or another master: not ours. */
+    memcpy(g, &f[1], len - 1);
+    CHECK_EQ(hm_repair_lost_dst(g, len - 1, sizeof g, 0x81, 4, &r), 0);
+    CHECK_EQ(hm_repair_lost_dst(g, len - 1, sizeof g, 0x82, 3, &r), 0);
+    /* No room to shift into. */
+    CHECK_EQ(hm_repair_lost_dst(g, len - 1, len - 1, 0x81, 3, &r), 0);
+    /* An intact frame, or one that lost a byte elsewhere, is not this case. */
+    memcpy(g, f, len);
+    CHECK_EQ(hm_repair_lost_dst(g, len, sizeof g, 0x81, 3, &r), 0);
+    memcpy(g, f, 10);
+    memcpy(&g[10], &f[11], len - 11);
+    CHECK_EQ(hm_repair_lost_dst(g, len - 1, sizeof g, 0x81, 3, &r), 0);
+
+    /* A write ack that lost its first byte: 07 00 03 01 crc crc. */
+    size_t wl = 7;
+    uint8_t w[8] = {0x81, 0x07, 0x00, 0x03, 0x01, 0, 0, 0};
+    uint16_t crc = hm_crc16(w, 5);
+    w[5] = (uint8_t)crc;
+    w[6] = (uint8_t)(crc >> 8);
+    memmove(w, &w[1], wl - 1);
+    CHECK_EQ(hm_repair_lost_dst(w, wl - 1, sizeof w, 0x81, 3, &r), wl);
+    CHECK_EQ(r.func, HM_FUNC_WRITE);
+}
+
 static void test_parse_errors(void)
 {
     uint8_t dcb[64], f[128];
@@ -554,6 +611,7 @@ int main(void)
     test_build_write_rejects();
     test_parse_read_reply();
     test_parse_errors();
+    test_repair_lost_dst();
     test_parse_write_reply();
     test_decode_prt_52();
     test_decode_floor_limit_bit();

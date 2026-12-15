@@ -61,6 +61,7 @@ typedef struct {
     uint8_t         rx[HM_MAX_FRAME];
     size_t          rx_len;         /* reply bytes, echo removed */
     hm_reply_t      reply;          /* valid when result == HM_TXN_OK */
+    bool            repaired;       /* OK only once the lost master byte was put back */
     bool            echo_seen;      /* transceiver looped our request back */
     uint32_t        uart_errors;    /* framing, parity, overflow during txn */
 
@@ -74,7 +75,7 @@ typedef struct {
     bool     turnaround_from_edge;  /* true: from edge ISR; false: from byte arrival */
 
     /* Diagnostics for failed replies (issue #28). */
-    uint32_t max_gap_us;            /* longest silence between reply bytes (chunk resolution) */
+    uint32_t max_gap_us;            /* longest silence between reply bytes (about 33 ms resolution) */
     uint16_t max_gap_at;            /* reply bytes received before that silence */
     /* After a failed reply that had started, bytes that kept arriving once the frame was
      * given up on, kept at rx[rx_len] onwards. A stat that paused mid-frame
@@ -85,6 +86,7 @@ typedef struct {
 
 typedef struct {
     uint32_t txns, ok, timeout, partial, crc, bad_other, echo_only, uart_errors;
+    uint32_t repaired;   /* counted in ok too: replies that lost their first byte */
 } hm_bus_counters_t;
 
 esp_err_t hm_bus_init(const hm_bus_config_t *cfg);
