@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * Room temperature history for one zone: the averaging, the two rings and the
  * saved file format. Pure C with no ESP-IDF dependencies, so the host tests

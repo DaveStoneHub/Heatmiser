@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Milestone 3 console: zone, wifi, tz, display, screen. */
 #include <inttypes.h>
 #include <stdio.h>

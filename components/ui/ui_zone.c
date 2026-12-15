@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Zone detail: the setpoint dial, mode, hold, key lock and the stat's details
  * for one zone, with ways to its schedule and to rename it, and a line of the
  * last 24 hours' room temperature that opens its history. In Frost the dial

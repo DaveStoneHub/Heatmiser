@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 idf_component_register(SRCS "main.c" "bench_cmds.c" "soak.c" "poll_cmds.c"
                             "ui_platform.c" "ui_cmds.c" "matter_cmds.c" "health.c" "hist_cmds.c"
                             "web_console.c"

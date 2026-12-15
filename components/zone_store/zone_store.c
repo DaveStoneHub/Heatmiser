@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * The zone store on the board: NVS persistence and the poller listener.
  *

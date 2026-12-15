@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * The touchscreen: dashboard of zone tiles, zone detail, room temperature
  * history, schedule, hot water, rename, settings, zones and scan, bus diagnostics and

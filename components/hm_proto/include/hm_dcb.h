@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * Decode a Heatmiser V3 RS485 DCB (protocol V3.9, sections 3.3 and 3.4).
  *

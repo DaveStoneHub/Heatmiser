@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """
 Soak logger for the Heatmiser RS485 bring-up gate.
 

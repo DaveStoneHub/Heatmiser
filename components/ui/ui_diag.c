@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Bus diagnostics: counters for each stat, the last frames on the bus, and
  * buttons to clear the counters or read one stat now. */
 #include <stdio.h>

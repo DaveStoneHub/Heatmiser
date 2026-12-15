@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * Zone view <-> Matter Thermostat values (design doc, "Thermostat cluster
  * mapping"). Pure C, host tested.

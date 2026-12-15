@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Screens, shared widgets, popups, the refresh timers and blanking. */
 #include <stdio.h>
 #include <string.h>

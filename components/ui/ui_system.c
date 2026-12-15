@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* System: Wi-Fi, clock and date, memory, display and firmware, with the
  * firmware update (check for a new release, install it), clearing the
  * temperature history and the factory reset. */

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Shared test helpers for the host tests. */
 #pragma once
 #include <stdio.h>

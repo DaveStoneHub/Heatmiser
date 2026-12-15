@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* The zone store's side of the room temperature history (zone_hist_store.c). */
 #pragma once
 #include <stdint.h>

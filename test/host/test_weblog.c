@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* The web console's log history (components/weblog/weblog_ring.c). */
 #include <stdio.h>
 #include <string.h>

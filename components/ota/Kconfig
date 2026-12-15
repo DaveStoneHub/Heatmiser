@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 menu "Heatmiser firmware updates"
 
     config HM_OTA_REPO

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Firmware updates: see ota.h. */
 #include "ota.h"
 

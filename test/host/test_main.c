@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 // Host unit tests for hm_proto. No dependencies: build with CMake (ctest) or
 //   cc -std=c99 -Wall -I../../components/hm_proto/include test_main.c
 //      ../../components/hm_proto/hm_*.c -o hm_tests && ./hm_tests

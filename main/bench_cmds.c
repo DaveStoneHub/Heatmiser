@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Bench console commands: read, scan, turnaround, sniff, stats, master, timing. */
 #include <inttypes.h>
 #include <stdio.h>

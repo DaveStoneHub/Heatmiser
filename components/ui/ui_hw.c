@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Hot water on a PRT/HW-N: on or off now and why, the next switch, timer or
  * forced on or off, a boost, and today's timer on a 24-hour strip. */
 #include <stdio.h>

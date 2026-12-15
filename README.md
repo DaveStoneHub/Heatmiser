@@ -120,7 +120,9 @@ The history (64 KB) and the server's stack are in PSRAM; settings are under
 Tag a commit on main `vX.Y.Z` and push the tag: the Release workflow builds
 it on the self-hosted runner, versioned as the tag, and publishes
 `heatmiser_bridge.bin` (the app image, for updates), `heatmiser_bridge_full.bin`
-(bootloader, partition table and app, for a new board) and their checksums. A bridge finds it with **Check for update** on the
+(bootloader, partition table and app, for a new board),
+`heatmiser_bridge_licenses.zip` (the licence and third-party notices for
+what the binaries contain) and their checksums. A bridge finds it with **Check for update** on the
 System screen (or `ota check`) and installs it over Wi-Fi. A new firmware is
 kept once a stat answers; otherwise the bridge goes back to the one before.
 To flash a new board without building, write the full image at 0x0 over
@@ -146,3 +148,23 @@ reuse it along with the compiler cache and the component manager's downloads.
 The runner needs the ESP-IDF Linux prerequisites:
 `sudo apt-get install git wget flex bison gperf python3 python3-pip python3-venv cmake ninja-build ccache libffi-dev libssl-dev dfu-util libusb-1.0-0`.
 Pull requests from forks never run on that runner.
+
+## Licence
+
+Copyright 2026 Dave Stone. Licensed under the
+[Apache License, Version 2.0](LICENSE); see also [NOTICE](NOTICE). Source
+files carry an `SPDX-License-Identifier` header, and CI checks that every new
+one does.
+
+The firmware is built with ESP-IDF, esp-matter and the Matter SDK, esp-bsp
+components, LVGL and LittleFS, and embeds converted Manrope and Barlow
+Condensed fonts (SIL OFL 1.1) and Lucide icons (ISC). Those keep their own
+licences; [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists them and
+where their texts are. `test/host/appendix_a_crc.h` is Heatmiser's reference
+CRC code from the protocol document, used only by the host tests and not
+covered by this project's licence.
+
+This project is not affiliated with or endorsed by Heatmiser or the
+Connectivity Standards Alliance (CSA). "Heatmiser" and "Matter" are
+trademarks of their owners. The bridge has not been through Matter
+certification.

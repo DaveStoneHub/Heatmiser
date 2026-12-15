@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Host tests for the room temperature history (zone_hist.c). */
 #include <stdlib.h>
 #include <string.h>

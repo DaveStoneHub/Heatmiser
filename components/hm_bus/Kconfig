@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 menu "Heatmiser RS485 bus"
 
     config HM_BUS_UART_NUM

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Rename zone: the name with a 16-character counter and an on-screen
  * keyboard with letters, an apostrophe, a digits layer, a key that puts back
  * the default name, Cancel and Save. */

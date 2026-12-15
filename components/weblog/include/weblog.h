@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * Keeps the last few minutes of the console log in PSRAM for the web
  * console (issue #48). Everything still goes to the serial console exactly

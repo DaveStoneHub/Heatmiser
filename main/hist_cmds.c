@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * The 'history' console command: the room temperature history, for bench
  * checks.

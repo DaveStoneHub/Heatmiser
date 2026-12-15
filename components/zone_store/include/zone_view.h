@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * What the screen (and later Matter) shows for one zone, built from the
  * stat's cached DCB, plus the saved zone list's on-flash format.

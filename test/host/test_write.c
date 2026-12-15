@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Host tests: the DCB address map, every field decode, write encoders and
  * read-back checks. */
 #include <string.h>

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* The settings PIN: a keypad popup, the lock in front of settings and
  * onboarding, and setting, changing or turning off the PIN.
  *

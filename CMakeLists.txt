@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 # Heatmiser Matter bridge firmware (ESP-IDF 6.x).
 # RS485 poller, zone store and touchscreen.
 cmake_minimum_required(VERSION 3.16)

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """
 Serve a firmware build to the bridge over the LAN, for testing an update
 before it is released.

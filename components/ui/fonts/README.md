@@ -17,4 +17,8 @@ The Manrope fonts fall back to an icon font, so a label can mix an icon and
 text. The 18 and 22 px icons sit 3 and 5 px lower than Lucide draws them, so
 they centre on the capitals of the text beside them.
 
-Manrope and Barlow Condensed are SIL OFL 1.1; Lucide is ISC licensed.
+Manrope and Barlow Condensed are SIL OFL 1.1 ([OFL.txt](OFL.txt)); Lucide is
+ISC licensed ([LICENSE-Lucide.txt](LICENSE-Lucide.txt)). The converted fonts
+here keep those licences, not the project's Apache-2.0: each file's SPDX
+header says which, and `tools/gen_fonts.sh` writes it. Anything that ships
+these fonts must carry those two texts.

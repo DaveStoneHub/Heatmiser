@@ -1,6 +1,12 @@
+/* SPDX-License-Identifier: LicenseRef-Heatmiser-Reference-Code */
 /* The CRC routine from Appendix A of the Heatmiser V3.9 protocol document,
  * transcribed as published (only the watchdog call removed and the globals
- * made static), used as the reference the production table code must match. */
+ * made static), used as the reference the production table code must match.
+ *
+ * This is Heatmiser's reference code, not this project's. The protocol
+ * document publishes it without licence terms, so it is NOT covered by the
+ * project's Apache-2.0 licence. It is used only by the host tests and is
+ * never built into the firmware. */
 #pragma once
 
 static const unsigned char CRC16_LookupHigh[16] = {

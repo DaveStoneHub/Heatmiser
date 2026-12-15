@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Room temperature history for the preview: 31 days of a simple simulated
  * house (each room heats towards its programme and cools towards a cold
  * outside), fed through the real zone_hist.c a poll a minute. The clock

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
  * Bus scheduler: the single RS485 master's brain (design doc, "Polling and
  * bus scheduling").

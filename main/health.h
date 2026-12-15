@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Milestone 6: the hourly health line and the health, ota and pin commands. */
 #pragma once
 #include <stdbool.h>

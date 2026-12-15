@@ -1,0 +1,17 @@
+Heatmiser Matter bridge
+Copyright 2026 Dave Stone
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The firmware is built with, and its binaries include, third-party software
+under its own licences: ESP-IDF, esp-matter and the Matter SDK
+(connectedhomeip), esp-bsp components, LVGL, LittleFS, the Manrope and
+Barlow Condensed fonts and the Lucide icons. See THIRD_PARTY_NOTICES.md.
+
+test/host/appendix_a_crc.h is Heatmiser's reference CRC code from the V3.9
+protocol document. It is not covered by this project's licence and is used
+only by the host tests; it is not part of the firmware.
+
+"Heatmiser" and "Matter" are trademarks of their owners. This project is not
+affiliated with or endorsed by Heatmiser or the Connectivity Standards
+Alliance (CSA).

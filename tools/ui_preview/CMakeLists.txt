@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 # Desktop preview of the touchscreen UI: runs the real UI code against a fake
 # zone store and writes PNG screenshots of each screen. No SDL needed.
 #

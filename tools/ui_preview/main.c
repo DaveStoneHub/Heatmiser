@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Render each screen of the UI to a PNG, driving it with simulated touches.
  * Usage: ui_preview <out-dir> [accent]
  * The accent is a preset name (Copper, Amber, Teal, ...), Copper if left out. */

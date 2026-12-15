@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* A zone store with made-up data for the preview: 12 stats like the house
  * bus (11 PRT-N, a PRT/HW-N at address 3, stat 2 not answering). Changes
  * apply at once. */

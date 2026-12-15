@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 # Host build of the pure-C protocol library, scheduler, zone view, Matter mapping, update versions and web
 # console log history, with their tests.
 #   cmake -S test/host -B build-host && cmake --build build-host && ctest --test-dir build-host --output-on-failure

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Room temperature history for one zone: see zone_hist.h. */
 #include "zone_hist.h"
 

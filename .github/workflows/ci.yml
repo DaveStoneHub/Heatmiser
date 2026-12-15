@@ -156,3 +156,12 @@ jobs:
         run: python tools/week_logger.py --self-test
       - name: OTA server compiles
         run: python -m py_compile tools/ota_serve.py
+      - name: Every source file has an SPDX licence header
+        run: |
+          missing=$(git ls-files '*.c' '*.h' '*.cpp' '*.py' '*.sh' '*CMakeLists.txt' '*Kconfig' |
+            while read -r f; do head -n 3 "$f" | grep -q 'SPDX-License-Identifier:' || echo "$f"; done)
+          if [ -n "$missing" ]; then
+            echo "::error::No SPDX-License-Identifier in the first 3 lines of:"
+            echo "$missing"
+            exit 1
+          fi
