@@ -66,10 +66,11 @@ if [ -d "$MC" ]; then
     ver=$(field "$c/idf_component.yml" version)
     lic=$(field "$c/idf_component.yml" license)
     if [ -z "$lic" ]; then
-      # No licence field: take it from the sources' SPDX headers.
+      # No licence field: take it from the sources' SPDX headers. Example
+      # code under CC0 or the Unlicense needs no notice, so leave it out.
       lic=$(grep -rhoE 'SPDX-License-Identifier: *[A-Za-z0-9.+-]+' \
               --include='*.c' --include='*.h' --include='*.cpp' "$c" 2>/dev/null |
-            sed 's/.*: *//' | sort -u | paste -sd, - || true)
+            sed 's/.*: *//' | grep -vxE 'CC0-1.0|Unlicense' | sort -u | paste -sd, - || true)
     fi
     if grab "$c" "$name"; then
       row "$name" "$ver" "$lic" "build/$name/"
