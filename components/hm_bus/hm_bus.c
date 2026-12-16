@@ -236,9 +236,11 @@ static size_t rx_some(hm_txn_t *t, size_t want, TickType_t wait)
         return 0;
     }
     int64_t now = esp_timer_get_time();
-    if (t->rx_len > 0 && t->t_rx_last_us) {
+    if (t->rx_len > 0 && t->t_rx_last_us && (size_t)n == want) {
         /* Silence before this chunk: time since the last one, less the time
-         * this chunk's own bytes took on the wire. */
+         * this chunk's own bytes took on the wire. Only when the read got all
+         * it asked for: a short read ended on its own timeout, so `now`
+         * includes the silence after the frame, not inside it. */
         int64_t idle = now - t->t_rx_last_us - (int64_t)n * s_byte_us;
         if (idle > (int64_t)t->max_gap_us) {
             t->max_gap_us = (uint32_t)idle;
@@ -357,6 +359,17 @@ static esp_err_t transact_locked(uint8_t expect_stat, uint32_t reply_timeout_ms,
     }
 
     t->proto = hm_parse_reply(t->rx, t->rx_len, s_cfg.master_addr, expect_stat, &t->reply);
+    if (t->proto != HM_OK && t->rx_len < sizeof(t->rx)) {
+        /* The PRT/HW-N sometimes loses its first byte (issue #52). Put the
+         * master address back; keep the frame only if its CRC then passes. */
+        size_t fixed = hm_repair_lost_dst(t->rx, t->rx_len, sizeof(t->rx), s_cfg.master_addr,
+                                          expect_stat, &t->reply);
+        if (fixed) {
+            t->rx_len = fixed;
+            t->proto = HM_OK;
+            t->repaired = true;
+        }
+    }
     if (t->proto == HM_OK) {
         t->result = HM_TXN_OK;
     } else if (t->proto == HM_ERR_SHORT) {
@@ -428,7 +441,7 @@ esp_err_t hm_bus_transact_timeout(const uint8_t *req, size_t req_len, uint8_t ex
     s_cnt.txns++;
     s_cnt.uart_errors += t->uart_errors;
     switch (t->result) {
-    case HM_TXN_OK:        s_cnt.ok++; break;
+    case HM_TXN_OK:        s_cnt.ok++; s_cnt.repaired += t->repaired; break;
     case HM_TXN_TIMEOUT:   s_cnt.timeout++; break;
     case HM_TXN_PARTIAL:   s_cnt.partial++; break;
     case HM_TXN_ECHO_ONLY: s_cnt.echo_only++; break;

@@ -68,6 +68,16 @@ size_t hm_reply_frame_len(const uint8_t *buf, size_t have);
 hm_status_t hm_parse_reply(const uint8_t *buf, size_t len, uint8_t expect_master,
                            uint8_t expect_stat, hm_reply_t *out);
 
+/* A reply that lost its first byte (the master address), as the PRT/HW-N
+ * sometimes sends: byte 0 is then the length's low byte and the frame is one
+ * byte shorter than its length field. If buf[0..len) looks like that, and
+ * putting expect_master back in front gives a frame that passes
+ * hm_parse_reply (CRC included), shift it in place, set buf[0], and return
+ * the new length. Otherwise leave buf alone and return 0. cap must be at
+ * least len + 1. */
+size_t hm_repair_lost_dst(uint8_t *buf, size_t len, size_t cap, uint8_t expect_master,
+                          uint8_t expect_stat, hm_reply_t *out);
+
 const char *hm_status_str(hm_status_t st);
 
 #ifdef __cplusplus

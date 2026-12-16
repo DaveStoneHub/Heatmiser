@@ -84,6 +84,9 @@ esp_err_t hm_poller_listen(hm_poller_listener_t fn, void *arg);
  * came before it. diff: data bytes that differ from the stat's last good
  * DCB, and the first one (the clock bytes always differ by a few). Raw bytes
  * are left out (bytes=skipped) past HM_BADRX_HEX_PER_MIN lines a minute.
+ * A reply that lost only its first byte (the master address) and passes its
+ * CRC once that is put back is used, not retried, and logs a short
+ * HMBRIDGE-RXFIXED line instead (issue #52).
  * reason=timeout lines are timeouts; the others add up to the crc + bad
  * counts. Per-stat tallies by reason are kept in PSRAM. */
 typedef enum {
@@ -104,6 +107,7 @@ typedef struct {
     uint32_t uart_errors;   /* framing, parity, overflow in failed transactions */
     uint32_t max_gap_us;    /* longest silence inside a failed reply */
     uint32_t last_ms;
+    uint32_t repaired;      /* good replies that had lost their first byte (not failures) */
     uint8_t  last_reason;
 } hm_badrx_t;
 

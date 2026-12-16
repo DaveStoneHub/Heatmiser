@@ -8,7 +8,7 @@
  *   HMBRIDGE-HEALTH up_s=.. fw=.. zones=.. online=.. offline=3,7 polls=..
  *     timeouts=.. crc=.. bad=.. wr_ok=.. wr_fail=.. clk_ok=.. clk_fail=..
  *     clk_auto=.. clk_age_s=.. time=1 wifi=1 wifi_drops=.. matter=1
- *     fabrics=2 ota=idle trial=0
+ *     fabrics=2 ota=idle trial=0 rx_fixed=..
  */
 #include <inttypes.h>
 #include <stdio.h>
@@ -22,6 +22,7 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "health.h"
+#include "hm_bus.h"
 #include "matter_bridge.h"
 #include "net.h"
 #include "ota.h"
@@ -69,13 +70,15 @@ size_t health_format(char *buf, size_t cap)
     matter_bridge_status(&ms);
     ota_status_t os;
     ota_status(&os);
+    hm_bus_counters_t bc;
+    hm_bus_counters(&bc);
     int n = snprintf(buf, cap, "HMBRIDGE-HEALTH up_s=%" PRIu32 " fw=%s zones=%u online=%u offline=%s polls=%" PRIu32 " timeouts=%" PRIu32
            " crc=%" PRIu32 " bad=%" PRIu32 " wr_ok=%" PRIu32 " wr_fail=%" PRIu32 " clk_ok=%" PRIu32
            " clk_fail=%" PRIu32 " clk_auto=%" PRIu32 " clk_age_s=%ld time=%d wifi=%d wifi_drops=%u matter=%d"
-           " fabrics=%u ota=\"%s\" trial=%d",
+           " fabrics=%u ota=\"%s\" trial=%d rx_fixed=%" PRIu32,
            (uint32_t)(esp_timer_get_time() / 1000000), os.running, zones, online, offline[0] ? offline : "-", polls,
            timeouts, crc, bad, wr_ok, wr_fail, ck.ok, ck.failed, ck.auto_runs, clk_age, net_time_set(), ns.up,
-           ns.disconnects, ms.running, ms.fabric_count, ota_state_str(os.state), os.on_trial);
+           ns.disconnects, ms.running, ms.fabric_count, ota_state_str(os.state), os.on_trial, bc.repaired);
     return n < 0 ? 0 : (size_t)n < cap ? (size_t)n : cap - 1;
 }
 
