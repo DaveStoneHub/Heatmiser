@@ -79,6 +79,13 @@ CONFIG_MBEDTLS_HKDF_C=y
 # from PSRAM.
 CONFIG_ESP_MATTER_MEM_ALLOC_MODE_EXTERNAL=y
 CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+# Software AES. With mbedTLS's buffers in PSRAM, hardware AES has to copy
+# each block through two 1.6 KB bounce buffers in internal DMA RAM, and on
+# the 12-stat unit the largest such block is about 2.3 KB: v0.7.1 failed to
+# download v0.7.2 with "esp-aes: Failed to allocate memory". Software AES
+# needs no DMA RAM and is fast enough for a 3 MB download. (Turns hardware
+# GCM off with it.)
+CONFIG_MBEDTLS_HARDWARE_AES=n
 # Wi-Fi's static receive buffers must be internal (DMA) RAM, 1.6 KB each, and
 # by then the screen's bounce buffers have taken their share. Ten is enough
 # for a thermostat bridge; the dynamic buffers come from PSRAM.
