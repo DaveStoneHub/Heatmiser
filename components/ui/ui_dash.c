@@ -15,6 +15,8 @@
 
 typedef struct {
     lv_obj_t *obj, *name, *icons, *temp, *deg, *sub;
+    lv_obj_t *spark;  /* the 24 h room temperature line (zone tiles only) */
+    uint32_t spark_ver; /* history version it was drawn from, 0 = not drawn */
     bool hw;          /* the hot water tile of a PRT/HW-N */
 } tile_t;
 
@@ -22,6 +24,208 @@ static lv_obj_t *s_scr, *s_grid, *s_empty, *s_clock, *s_wifi;
 static tile_t s_tiles[HM_SCHED_MAX_STATS];
 static tile_t s_hw[HM_SCHED_MAX_STATS];
 static uint32_t s_has_hw; /* tiles built with a hot water tile */
+
+/* ---- 24 h sparkline ------------------------------------------------------------------
+ * The last 24 hours of room temperature to the right of the reading, drawn
+ * once into a small transparent canvas (PSRAM) and again only when the
+ * history closes a 5-minute slot. 288 samples become SPK_N points of 40
+ * minutes; a stretch with no reading breaks the line, and a strip along the
+ * bottom marks where the stat called for heat. Every tile shares one scale,
+ * from SPK_FLOOR (colder readings sit on the bottom edge) up to the warmest
+ * reading of any zone, so rooms can be compared by eye. No axes. */
+#define SPK_W        70
+#define SPK_H        46
+#define SPK_N        36                       /* points of 40 minutes */
+#define SPK_PER      ((int)(ZH_DAY_N / SPK_N))
+#define SPK_FLOOR    150                      /* 15 degrees, tenths */
+#define SPK_MIN_TOP  (SPK_FLOOR + 30)         /* at least 3 degrees of scale */
+#define SPK_MIN_DATA 12                       /* an hour of slots before it shows */
+#define SPK_LINE_Y0  4
+#define SPK_LINE_Y1  (SPK_H - 9)              /* the heat strip below */
+#define SPK_BATCH    64
+
+static zh_sample_t *s_spk_day;                /* ZH_DAY_N, PSRAM */
+static lv_layer_t s_spk_layer;
+static int s_spk_queued;
+
+static void spk_queued(lv_obj_t *c)
+{
+    if (++s_spk_queued >= SPK_BATCH) {
+        lv_canvas_finish_layer(c, &s_spk_layer);
+        lv_canvas_init_layer(c, &s_spk_layer);
+        s_spk_queued = 0;
+    }
+}
+
+static void spk_line(lv_obj_t *c, int x0, int y0, int x1, int y1)
+{
+    lv_draw_line_dsc_t d;
+    lv_draw_line_dsc_init(&d);
+    d.color = C_MUTED;
+    d.width = 2;
+    d.round_start = d.round_end = 1;
+    d.p1.x = x0;
+    d.p1.y = y0;
+    d.p2.x = x1;
+    d.p2.y = y1;
+    lv_draw_line(&s_spk_layer, &d);
+    spk_queued(c);
+}
+
+static void spk_rect(lv_obj_t *c, int x0, int y0, int x1, int y1, lv_color_t col, lv_opa_t opa, int radius)
+{
+    lv_draw_rect_dsc_t d;
+    lv_draw_rect_dsc_init(&d);
+    d.bg_color = col;
+    d.bg_opa = opa;
+    d.radius = radius;
+    lv_area_t a = { x0, y0, x1, y1 };
+    lv_draw_rect(&s_spk_layer, &d, &a);
+    spk_queued(c);
+}
+
+static void spark_delete(lv_event_t *e)
+{
+    lv_draw_buf_t *b = lv_canvas_get_draw_buf(lv_event_get_target(e));
+    if (b) {
+        lv_draw_buf_destroy(b);
+    }
+}
+
+static void spark_build(tile_t *t)
+{
+    if (!s_spk_day) {
+        s_spk_day = lv_malloc(ZH_DAY_N * sizeof *s_spk_day);
+    }
+    lv_draw_buf_t *b = s_spk_day ? lv_draw_buf_create(SPK_W, SPK_H, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO) : NULL;
+    if (!b) {
+        return; /* no sparkline; the tile works as before */
+    }
+    t->spark = lv_canvas_create(t->obj);
+    lv_canvas_set_draw_buf(t->spark, b);
+    lv_obj_add_event_cb(t->spark, spark_delete, LV_EVENT_DELETE, NULL);
+    lv_obj_remove_flag(t->spark, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_align(t->spark, LV_ALIGN_RIGHT_MID, 0, 4);
+    lv_obj_add_flag(t->spark, LV_OBJ_FLAG_HIDDEN);
+}
+
+/* The top of the shared scale in tenths, whole degrees: worked out again for
+ * each history version. */
+static int spk_top(uint32_t ver)
+{
+    static uint32_t s_ver;
+    static int s_top;
+    if (s_top && s_ver == ver) {
+        return s_top;
+    }
+    int hi = SPK_MIN_TOP;
+    const uint32_t list = zone_store_list();
+    for (int a = 1; a <= HM_SCHED_MAX_STATS; a++) {
+        if (!(list & (1u << (a - 1))) || !zone_store_hist_day((uint8_t)a, s_spk_day, ZH_DAY_N, NULL)) {
+            continue;
+        }
+        for (int i = 0; i < (int)ZH_DAY_N; i++) {
+            const zh_sample_t *d = &s_spk_day[i];
+            if (!(d->flags & ZH_F_NODATA) && d->t10 != ZH_ABSENT && d->t10 > hi) {
+                hi = d->t10;
+            }
+        }
+    }
+    s_top = (hi + 9) / 10 * 10;
+    s_ver = ver;
+    return s_top;
+}
+
+typedef struct {
+    int16_t t10;       /* average, ZH_ABSENT for none */
+    bool heat;         /* called for heat at some point */
+} spk_pt_t;
+
+/* Draw the tile's sparkline from the zone's history; false to hide it. */
+static bool spark_draw(tile_t *t, uint8_t addr, uint32_t ver)
+{
+    const int lo = SPK_FLOOR, hi = spk_top(ver);
+    if (!zone_store_hist_day(addr, s_spk_day, ZH_DAY_N, NULL)) {
+        return false;
+    }
+    spk_pt_t p[SPK_N];
+    int have = 0;
+    for (int i = 0; i < SPK_N; i++) {
+        int sum = 0, n = 0;
+        p[i].heat = false;
+        for (int k = 0; k < SPK_PER; k++) {
+            const zh_sample_t *d = &s_spk_day[i * SPK_PER + k];
+            if (d->flags & ZH_F_NODATA) {
+                continue;
+            }
+            p[i].heat |= (d->flags & ZH_F_HEAT_MASK) != 0;
+            if (d->t10 != ZH_ABSENT) {
+                sum += d->t10;
+                n++;
+            }
+        }
+        have += n;
+        p[i].t10 = n ? (int16_t)(sum / n) : ZH_ABSENT;
+    }
+    if (have < SPK_MIN_DATA) {
+        return false;
+    }
+#define SPK_X(i) ((i) * (SPK_W - 5) / (SPK_N - 1) + 2)
+#define SPK_Y(v) (SPK_LINE_Y1 - (LV_CLAMP(lo, (v), hi) - lo) * (SPK_LINE_Y1 - SPK_LINE_Y0) / (hi - lo))
+
+    lv_obj_t *c = t->spark;
+    lv_canvas_fill_bg(c, lv_color_black(), LV_OPA_TRANSP);
+    lv_canvas_init_layer(c, &s_spk_layer);
+    s_spk_queued = 0;
+
+    for (int i = 0; i < SPK_N; i++) {
+        if (!p[i].heat) {
+            continue;
+        }
+        int j = i;
+        while (j + 1 < SPK_N && p[j + 1].heat) {
+            j++;
+        }
+        spk_rect(c, i * SPK_W / SPK_N, SPK_H - 4, (j + 1) * SPK_W / SPK_N - 1, SPK_H - 1, C_ACCENT, LV_OPA_80, 1);
+        i = j;
+    }
+    int last = -1;
+    for (int i = 0; i < SPK_N; i++) {
+        if (p[i].t10 == ZH_ABSENT) {
+            continue;
+        }
+        if (last >= 0 && last == i - 1) {
+            spk_line(c, SPK_X(last), SPK_Y(p[last].t10), SPK_X(i), SPK_Y(p[i].t10));
+        }
+        last = i;
+    }
+    if (last == SPK_N - 1) {
+        const int x = SPK_X(last), y = SPK_Y(p[last].t10);
+        spk_rect(c, x - 2, y - 2, x + 2, y + 2, C_TEXT, LV_OPA_COVER, LV_RADIUS_CIRCLE);
+    }
+#undef SPK_X
+#undef SPK_Y
+    lv_canvas_finish_layer(c, &s_spk_layer);
+    return true;
+}
+
+/* Show or hide the tile's sparkline, redrawing it when the history moved on. */
+static void spark_show(tile_t *t, uint8_t addr, bool want)
+{
+    if (!t->spark) {
+        return;
+    }
+    const uint32_t ver = zone_store_hist_version();
+    if (want && t->spark_ver != ver) {
+        want = spark_draw(t, addr, ver);
+        t->spark_ver = want ? ver : 0;
+    }
+    if (want) {
+        lv_obj_remove_flag(t->spark, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(t->spark, LV_OBJ_FLAG_HIDDEN);
+    }
+}
 
 /* ---- quick adjust popup ------------------------------------------------------------- */
 
@@ -169,6 +373,9 @@ static void tile_build(tile_t *t, uint8_t addr, bool hw)
     lv_obj_set_width(t->sub, TILE_W - 28);
     ui_label_dots(t->sub);
     lv_obj_align(t->sub, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+    if (!hw) {
+        spark_build(t);
+    }
 }
 
 typedef enum { LOOK_PLAIN, LOOK_HEAT, LOOK_OFFLINE, LOOK_FAULT } look_t;
@@ -259,6 +466,7 @@ static void tile_show(tile_t *t, const zone_view_t *v)
         lv_label_set_text(t->sub, "Offline");
         lv_obj_set_style_text_color(t->sub, C_MUTED, 0);
         lv_label_set_text(t->icons, icons);
+        spark_show(t, v->cfg.addr, false);
         return;
     }
     if (err) {
@@ -270,6 +478,7 @@ static void tile_show(tile_t *t, const zone_view_t *v)
         lv_label_set_text(t->sub, err);
         lv_obj_set_style_text_color(t->sub, C_FAULT, 0);
         lv_label_set_text(t->icons, icons);
+        spark_show(t, v->cfg.addr, false);
         return;
     }
 
@@ -318,6 +527,7 @@ static void tile_show(tile_t *t, const zone_view_t *v)
     }
     lv_label_set_text(t->sub, buf);
     lv_obj_set_style_text_color(t->sub, C_MUTED, 0);
+    spark_show(t, v->cfg.addr, v->have);
 }
 
 static bool want_hw(const zone_view_t *v)
@@ -390,9 +600,15 @@ static void dash_tick(void)
     ui_platform_sys_info(&si);
     lv_label_set_text(s_wifi, !si.wifi_configured ? "" : si.wifi_up ? HM_ICON_WIFI : HM_ICON_WIFI_OFF);
     lv_obj_set_style_text_color(s_wifi, si.wifi_up ? C_MUTED : C_FAULT, 0);
-    /* Boost minutes count down on the hot water tiles. */
+    /* Boost minutes count down on the hot water tiles; sparklines move on
+     * every 5 minutes. */
+    const uint32_t ver = zone_store_hist_version();
     for (int i = 0; i < HM_SCHED_MAX_STATS; i++) {
         zone_view_t v;
+        if (s_tiles[i].spark && s_tiles[i].spark_ver && s_tiles[i].spark_ver != ver &&
+            ui_zone((uint8_t)(i + 1), &v)) {
+            tile_show(&s_tiles[i], &v);
+        }
         if (s_hw[i].obj && ui_zone((uint8_t)(i + 1), &v) && v.hw_mode == ZONE_HW_BOOST) {
             tile_show(&s_hw[i], &v);
         }
