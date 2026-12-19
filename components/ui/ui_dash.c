@@ -36,6 +36,13 @@ static uint32_t s_has_hw; /* tiles built with a hot water tile */
 #ifndef SPARK_STYLE
 #define SPARK_STYLE 0
 #endif
+/* SPARK_SCALE 0: each tile its own scale. 1: one scale on every tile, from
+ * SPK_FLOOR (readings below it sit on the bottom) up to the warmest reading
+ * of any zone, whole degrees. */
+#ifndef SPARK_SCALE
+#define SPARK_SCALE 1
+#endif
+#define SPK_FLOOR    150
 #define SPK_W        70
 #define SPK_H        46
 #define SPK_N        36               /* points of 40 minutes: ZH_DAY_N / 8 */
@@ -117,9 +124,40 @@ typedef struct {
     uint8_t set;
 } spk_pt_t;
 
+#if SPARK_SCALE == 1
+/* The top of the shared scale, tenths: worked out again for each history version. */
+static int spk_shared_hi(uint32_t ver)
+{
+    static uint32_t s_ver;
+    static int s_hi;
+    if (s_ver == ver && s_hi) {
+        return s_hi;
+    }
+    int hi = SPK_FLOOR + SPK_MIN_SPAN;
+    const uint32_t list = zone_store_list();
+    for (int a = 1; a <= HM_SCHED_MAX_STATS; a++) {
+        if (!(list & (1u << (a - 1))) || !zone_store_hist_day((uint8_t)a, s_spk_day, ZH_DAY_N, NULL)) {
+            continue;
+        }
+        for (int i = 0; i < (int)ZH_DAY_N; i++) {
+            const zh_sample_t *d = &s_spk_day[i];
+            if (!(d->flags & ZH_F_NODATA) && d->t10 != ZH_ABSENT && d->t10 > hi) {
+                hi = d->t10;
+            }
+        }
+    }
+    s_hi = (hi + 9) / 10 * 10;
+    s_ver = ver;
+    return s_hi;
+}
+#endif
+
 /* Draw the tile's sparkline from the zone's history; false to hide it. */
 static bool spark_draw(tile_t *t, uint8_t addr)
 {
+#if SPARK_SCALE == 1
+    const int shared_hi = spk_shared_hi(zone_store_hist_version());
+#endif
     if (!zone_store_hist_day(addr, s_spk_day, ZH_DAY_N, NULL)) {
         return false;
     }
@@ -150,13 +188,19 @@ static bool spark_draw(tile_t *t, uint8_t addr)
     if (have < SPK_MIN_DATA) {
         return false;
     }
+#if SPARK_SCALE == 1
+    lo = SPK_FLOOR;
+    hi = shared_hi;
+#else
     if (hi - lo < SPK_MIN_SPAN) {
         const int mid = (hi + lo) / 2;
         lo = mid - SPK_MIN_SPAN / 2;
         hi = lo + SPK_MIN_SPAN;
     }
+#endif
+#define SPK_CLAMP(v) ((v) < lo ? lo : (v) > hi ? hi : (v))
 #define SPK_X(i) ((i) * (SPK_W - 5) / (SPK_N - 1) + 2)
-#define SPK_Y(v) (SPK_LINE_Y1 - ((v) - lo) * (SPK_LINE_Y1 - SPK_LINE_Y0) / (hi - lo))
+#define SPK_Y(v) (SPK_LINE_Y1 - (SPK_CLAMP(v) - lo) * (SPK_LINE_Y1 - SPK_LINE_Y0) / (hi - lo))
 
     lv_obj_t *c = t->spark;
     lv_canvas_fill_bg(c, lv_color_black(), LV_OPA_TRANSP);
@@ -214,6 +258,7 @@ static bool spark_draw(tile_t *t, uint8_t addr)
         spk_rect(c, x - 2, y - 2, x + 2, y + 2, C_TEXT, LV_OPA_COVER, LV_RADIUS_CIRCLE);
     }
 #undef SPK_X
+#undef SPK_CLAMP
 #undef SPK_Y
     lv_canvas_finish_layer(c, &s_spk_layer);
     return true;
