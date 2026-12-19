@@ -26,34 +26,25 @@ static tile_t s_hw[HM_SCHED_MAX_STATS];
 static uint32_t s_has_hw; /* tiles built with a hot water tile */
 
 /* ---- 24 h sparkline ------------------------------------------------------------------
- * The last 24 hours of room temperature, drawn once into a small transparent
- * canvas (PSRAM) to the right of the reading, and again only when the
+ * The last 24 hours of room temperature to the right of the reading, drawn
+ * once into a small transparent canvas (PSRAM) and again only when the
  * history closes a 5-minute slot. 288 samples become SPK_N points of 40
- * minutes; a slot with no reading breaks the line. Its own scale per tile
- * (at least SPK_MIN_SPAN tenths), no axes. Where the stat called for heat:
- * SPARK_STYLE 0 a strip along the bottom, 1 shading under the line with the
- * target as a faint dashed line. */
-#ifndef SPARK_STYLE
-#define SPARK_STYLE 0
-#endif
-/* SPARK_SCALE 0: each tile its own scale. 1: one scale on every tile, from
- * SPK_FLOOR (readings below it sit on the bottom) up to the warmest reading
- * of any zone, whole degrees. */
-#ifndef SPARK_SCALE
-#define SPARK_SCALE 1
-#endif
-#define SPK_FLOOR    150
+ * minutes; a stretch with no reading breaks the line, and a strip along the
+ * bottom marks where the stat called for heat. Every tile shares one scale,
+ * from SPK_FLOOR (colder readings sit on the bottom edge) up to the warmest
+ * reading of any zone, so rooms can be compared by eye. No axes. */
 #define SPK_W        70
 #define SPK_H        46
-#define SPK_N        36               /* points of 40 minutes: ZH_DAY_N / 8 */
+#define SPK_N        36                       /* points of 40 minutes */
 #define SPK_PER      ((int)(ZH_DAY_N / SPK_N))
-#define SPK_MIN_SPAN 30               /* 3 degrees */
-#define SPK_MIN_DATA 12               /* an hour of slots before it shows */
+#define SPK_FLOOR    150                      /* 15 degrees, tenths */
+#define SPK_MIN_TOP  (SPK_FLOOR + 30)         /* at least 3 degrees of scale */
+#define SPK_MIN_DATA 12                       /* an hour of slots before it shows */
 #define SPK_LINE_Y0  4
-#define SPK_LINE_Y1  (SPARK_STYLE == 0 ? SPK_H - 9 : SPK_H - 4)
+#define SPK_LINE_Y1  (SPK_H - 9)              /* the heat strip below */
 #define SPK_BATCH    64
 
-static zh_sample_t s_spk_day[ZH_DAY_N];
+static zh_sample_t *s_spk_day;                /* ZH_DAY_N, PSRAM */
 static lv_layer_t s_spk_layer;
 static int s_spk_queued;
 
@@ -66,16 +57,13 @@ static void spk_queued(lv_obj_t *c)
     }
 }
 
-static void spk_line(lv_obj_t *c, int x0, int y0, int x1, int y1, lv_color_t col, lv_opa_t opa, int w, int dash)
+static void spk_line(lv_obj_t *c, int x0, int y0, int x1, int y1)
 {
     lv_draw_line_dsc_t d;
     lv_draw_line_dsc_init(&d);
-    d.color = col;
-    d.opa = opa;
-    d.width = w;
-    d.round_start = d.round_end = !dash;
-    d.dash_width = dash;
-    d.dash_gap = dash;
+    d.color = C_MUTED;
+    d.width = 2;
+    d.round_start = d.round_end = 1;
     d.p1.x = x0;
     d.p1.y = y0;
     d.p2.x = x1;
@@ -106,7 +94,10 @@ static void spark_delete(lv_event_t *e)
 
 static void spark_build(tile_t *t)
 {
-    lv_draw_buf_t *b = lv_draw_buf_create(SPK_W, SPK_H, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    if (!s_spk_day) {
+        s_spk_day = lv_malloc(ZH_DAY_N * sizeof *s_spk_day);
+    }
+    lv_draw_buf_t *b = s_spk_day ? lv_draw_buf_create(SPK_W, SPK_H, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO) : NULL;
     if (!b) {
         return; /* no sparkline; the tile works as before */
     }
@@ -118,22 +109,16 @@ static void spark_build(tile_t *t)
     lv_obj_add_flag(t->spark, LV_OBJ_FLAG_HIDDEN);
 }
 
-typedef struct {
-    int16_t t10;       /* ZH_ABSENT for none */
-    uint8_t heat;      /* 0-16 */
-    uint8_t set;
-} spk_pt_t;
-
-#if SPARK_SCALE == 1
-/* The top of the shared scale, tenths: worked out again for each history version. */
-static int spk_shared_hi(uint32_t ver)
+/* The top of the shared scale in tenths, whole degrees: worked out again for
+ * each history version. */
+static int spk_top(uint32_t ver)
 {
     static uint32_t s_ver;
-    static int s_hi;
-    if (s_ver == ver && s_hi) {
-        return s_hi;
+    static int s_top;
+    if (s_top && s_ver == ver) {
+        return s_top;
     }
-    int hi = SPK_FLOOR + SPK_MIN_SPAN;
+    int hi = SPK_MIN_TOP;
     const uint32_t list = zone_store_list();
     for (int a = 1; a <= HM_SCHED_MAX_STATS; a++) {
         if (!(list & (1u << (a - 1))) || !zone_store_hist_day((uint8_t)a, s_spk_day, ZH_DAY_N, NULL)) {
@@ -146,69 +131,53 @@ static int spk_shared_hi(uint32_t ver)
             }
         }
     }
-    s_hi = (hi + 9) / 10 * 10;
+    s_top = (hi + 9) / 10 * 10;
     s_ver = ver;
-    return s_hi;
+    return s_top;
 }
-#endif
+
+typedef struct {
+    int16_t t10;       /* average, ZH_ABSENT for none */
+    bool heat;         /* called for heat at some point */
+} spk_pt_t;
 
 /* Draw the tile's sparkline from the zone's history; false to hide it. */
-static bool spark_draw(tile_t *t, uint8_t addr)
+static bool spark_draw(tile_t *t, uint8_t addr, uint32_t ver)
 {
-#if SPARK_SCALE == 1
-    const int shared_hi = spk_shared_hi(zone_store_hist_version());
-#endif
+    const int lo = SPK_FLOOR, hi = spk_top(ver);
     if (!zone_store_hist_day(addr, s_spk_day, ZH_DAY_N, NULL)) {
         return false;
     }
     spk_pt_t p[SPK_N];
-    int lo = INT16_MAX, hi = INT16_MIN, have = 0;
+    int have = 0;
     for (int i = 0; i < SPK_N; i++) {
-        int sum = 0, n = 0, heat = 0, set = 0;
+        int sum = 0, n = 0;
+        p[i].heat = false;
         for (int k = 0; k < SPK_PER; k++) {
             const zh_sample_t *d = &s_spk_day[i * SPK_PER + k];
-            if (!(d->flags & ZH_F_NODATA)) {
-                heat += d->flags & ZH_F_HEAT_MASK;
-                set = d->set;
-                if (d->t10 != ZH_ABSENT) {
-                    sum += d->t10;
-                    n++;
-                }
+            if (d->flags & ZH_F_NODATA) {
+                continue;
+            }
+            p[i].heat |= (d->flags & ZH_F_HEAT_MASK) != 0;
+            if (d->t10 != ZH_ABSENT) {
+                sum += d->t10;
+                n++;
             }
         }
         have += n;
         p[i].t10 = n ? (int16_t)(sum / n) : ZH_ABSENT;
-        p[i].heat = (uint8_t)(heat / SPK_PER);
-        p[i].set = (uint8_t)set;
-        if (n) {
-            lo = p[i].t10 < lo ? p[i].t10 : lo;
-            hi = p[i].t10 > hi ? p[i].t10 : hi;
-        }
     }
     if (have < SPK_MIN_DATA) {
         return false;
     }
-#if SPARK_SCALE == 1
-    lo = SPK_FLOOR;
-    hi = shared_hi;
-#else
-    if (hi - lo < SPK_MIN_SPAN) {
-        const int mid = (hi + lo) / 2;
-        lo = mid - SPK_MIN_SPAN / 2;
-        hi = lo + SPK_MIN_SPAN;
-    }
-#endif
-#define SPK_CLAMP(v) ((v) < lo ? lo : (v) > hi ? hi : (v))
 #define SPK_X(i) ((i) * (SPK_W - 5) / (SPK_N - 1) + 2)
-#define SPK_Y(v) (SPK_LINE_Y1 - (SPK_CLAMP(v) - lo) * (SPK_LINE_Y1 - SPK_LINE_Y0) / (hi - lo))
+#define SPK_Y(v) (SPK_LINE_Y1 - (LV_CLAMP(lo, (v), hi) - lo) * (SPK_LINE_Y1 - SPK_LINE_Y0) / (hi - lo))
 
     lv_obj_t *c = t->spark;
     lv_canvas_fill_bg(c, lv_color_black(), LV_OPA_TRANSP);
     lv_canvas_init_layer(c, &s_spk_layer);
     s_spk_queued = 0;
 
-#if SPARK_STYLE == 0
-    /* Heating: a strip along the bottom wherever it called for heat. */
     for (int i = 0; i < SPK_N; i++) {
         if (!p[i].heat) {
             continue;
@@ -220,36 +189,13 @@ static bool spark_draw(tile_t *t, uint8_t addr)
         spk_rect(c, i * SPK_W / SPK_N, SPK_H - 4, (j + 1) * SPK_W / SPK_N - 1, SPK_H - 1, C_ACCENT, LV_OPA_80, 1);
         i = j;
     }
-#else
-    /* Heating: shading under the line; the target as a faint line. */
-    for (int x = 0; x < SPK_W; x++) {
-        const int i = x * SPK_N / SPK_W;
-        if (p[i].heat && p[i].t10 != ZH_ABSENT) {
-            spk_rect(c, x, SPK_Y(p[i].t10), x, SPK_H - 1, C_ACCENT, LV_OPA_30, 0);
-        }
-    }
-    for (int i = 0; i < SPK_N; i++) {
-        const int s10 = p[i].set * 10;
-        if (!p[i].set || s10 < lo || s10 > hi) {
-            continue;
-        }
-        int j = i;
-        while (j + 1 < SPK_N && p[j + 1].set == p[i].set) {
-            j++;
-        }
-        if (j > i) {
-            spk_line(c, SPK_X(i), SPK_Y(s10), SPK_X(j), SPK_Y(s10), C_MUTED, LV_OPA_60, 1, 3);
-        }
-        i = j;
-    }
-#endif
     int last = -1;
     for (int i = 0; i < SPK_N; i++) {
         if (p[i].t10 == ZH_ABSENT) {
             continue;
         }
-        if (last == i - 1 && last >= 0) {
-            spk_line(c, SPK_X(last), SPK_Y(p[last].t10), SPK_X(i), SPK_Y(p[i].t10), C_MUTED, LV_OPA_COVER, 2, 0);
+        if (last >= 0 && last == i - 1) {
+            spk_line(c, SPK_X(last), SPK_Y(p[last].t10), SPK_X(i), SPK_Y(p[i].t10));
         }
         last = i;
     }
@@ -258,7 +204,6 @@ static bool spark_draw(tile_t *t, uint8_t addr)
         spk_rect(c, x - 2, y - 2, x + 2, y + 2, C_TEXT, LV_OPA_COVER, LV_RADIUS_CIRCLE);
     }
 #undef SPK_X
-#undef SPK_CLAMP
 #undef SPK_Y
     lv_canvas_finish_layer(c, &s_spk_layer);
     return true;
@@ -272,7 +217,7 @@ static void spark_show(tile_t *t, uint8_t addr, bool want)
     }
     const uint32_t ver = zone_store_hist_version();
     if (want && t->spark_ver != ver) {
-        want = spark_draw(t, addr);
+        want = spark_draw(t, addr, ver);
         t->spark_ver = want ? ver : 0;
     }
     if (want) {
