@@ -34,6 +34,11 @@ CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
 # Bluetooth and task stacks. What must work while flash is written (the
 # screen's interrupt and its buffers) asks for internal RAM by name.
 CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=1024
+# Zero-initialised statics of the Matter SDK (about 63 KB: the server, the
+# interaction model, cluster instances) and of the bridge's own components go
+# to PSRAM (esp-matter's linker.lf and main/ext_bss.lf), not internal RAM
+# (issue #55). None of it is used with the cache off.
+CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
 CONFIG_ESP32S3_INSTRUCTION_CACHE_32KB=y
 CONFIG_ESP32S3_DATA_CACHE_64KB=y
 CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y
