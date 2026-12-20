@@ -26,7 +26,13 @@
 static const char *TAG = "ota";
 
 #define GITHUB          "https://github.com/"
-#define TASK_STACK      8192
+#define TASK_STACK      8192   /* the check task, in PSRAM */
+/* The install task writes flash, which turns the cache off, so its stack
+ * must be internal RAM (ESP-IDF asserts it). Its deepest use measured
+ * 4.9-5.0 KB (stack lines, Dec 2026); 8 KB did not fit on the 12-stat unit,
+ * whose largest free internal block is 7.5 KB, so it could not update at
+ * all ("no RAM for the download task"). */
+#define INSTALL_STACK   6656
 #define TIMEOUT_MS      15000
 /* The download redirects to a signed URL of several hundred bytes, which
  * must fit in the client's header and request buffers. */
@@ -234,6 +240,8 @@ static void do_check(void)
 
 /* ---- the download ----------------------------------------------------------- */
 
+static void stack_line(const char *task, unsigned size);
+
 static void do_install(void)
 {
     ESP_LOGI(TAG, "downloading %s", s_url);
@@ -310,6 +318,7 @@ static void do_install(void)
         return;
     }
     weblog_printf("HMBRIDGE-OTA result=OK version=%s restarting\n", nd.version);
+    stack_line("install", INSTALL_STACK); /* the whole download's depth */
     lock();
     s_st.state = OTA_RESTARTING;
     s_st.percent = 100;
@@ -320,9 +329,9 @@ static void do_install(void)
 }
 
 /* How deep the task's stack went: for sizing TASK_STACK. */
-static void stack_line(const char *task)
+static void stack_line(const char *task, unsigned size)
 {
-    weblog_printf("HMBRIDGE-OTA stack task=%s size=%u free_min=%u\n", task, (unsigned)TASK_STACK,
+    weblog_printf("HMBRIDGE-OTA stack task=%s size=%u free_min=%u\n", task, size,
                   (unsigned)uxTaskGetStackHighWaterMark(NULL));
 }
 
@@ -339,7 +348,7 @@ static void check_task(void *arg)
     for (;;) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
         do_check();
-        stack_line("check");
+        stack_line("check", TASK_STACK);
         done();
     }
 }
@@ -348,7 +357,7 @@ static void install_task(void *arg)
 {
     (void)arg;
     do_install(); /* restarts the bridge if it succeeds */
-    stack_line("install");
+    stack_line("install", INSTALL_STACK);
     done();
     vTaskDelete(NULL);
 }
@@ -391,7 +400,7 @@ static esp_err_t start(bool check_only)
         xTaskNotifyGive(s_checker);
         return ESP_OK;
     }
-    if (xTaskCreate(install_task, "ota", TASK_STACK, NULL, 3, NULL) != pdPASS) {
+    if (xTaskCreate(install_task, "ota", INSTALL_STACK, NULL, 3, NULL) != pdPASS) {
         no_task("download", "Out of memory: restart the bridge and try again");
         return ESP_ERR_NO_MEM;
     }
