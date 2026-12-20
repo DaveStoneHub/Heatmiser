@@ -110,6 +110,10 @@ void health_print(void)
     }
     health_format(line, HEALTH_LINE_MAX);
     weblog_printf("%s\n", line);
+    /* The RAM line too, so the hourly log shows internal RAM over a week
+     * (issue #55). */
+    health_heap_format(line, HEALTH_LINE_MAX);
+    weblog_printf("%s\n", line);
     free(line);
 }
 

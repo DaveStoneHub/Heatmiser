@@ -1,0 +1,57 @@
+# The bridge's own zero-initialised statics go to PSRAM, like the Matter
+# SDK's (esp-matter's linker.lf), when CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY
+# is on (issue #55). Internal RAM is kept for Wi-Fi, Bluetooth, lwIP and the
+# stacks of tasks that write flash.
+#
+# Only code that never runs with the cache off may keep its data in PSRAM. So
+# board (the RGB panel's interrupt and bounce buffers), hm_bus (the RS485
+# UART) and weblog (called from anywhere) stay internal. Spinlocks are
+# initialised (.data), so they stay internal too.
+
+[mapping:hm_ext_bss]
+archive: libmain.a
+entries:
+    if SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
+        * (extram_bss)
+
+[mapping:hm_ui_ext_bss]
+archive: libui.a
+entries:
+    if SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
+        * (extram_bss)
+
+[mapping:hm_zone_store_ext_bss]
+archive: libzone_store.a
+entries:
+    if SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
+        * (extram_bss)
+
+[mapping:hm_poller_ext_bss]
+archive: libhm_poller.a
+entries:
+    if SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
+        * (extram_bss)
+
+[mapping:hm_sched_ext_bss]
+archive: libhm_sched.a
+entries:
+    if SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
+        * (extram_bss)
+
+[mapping:hm_matter_bridge_ext_bss]
+archive: libmatter_bridge.a
+entries:
+    if SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
+        * (extram_bss)
+
+[mapping:hm_ota_ext_bss]
+archive: libota.a
+entries:
+    if SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
+        * (extram_bss)
+
+[mapping:hm_net_ext_bss]
+archive: libnet.a
+entries:
+    if SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
+        * (extram_bss)

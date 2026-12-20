@@ -28,11 +28,12 @@ static const char *TAG = "ota";
 #define GITHUB          "https://github.com/"
 #define TASK_STACK      8192   /* the check task, in PSRAM */
 /* The install task writes flash, which turns the cache off, so its stack
- * must be internal RAM (ESP-IDF asserts it). Its deepest use measured
- * 4.9-5.0 KB (stack lines, Dec 2026); 8 KB did not fit on the 12-stat unit,
- * whose largest free internal block is 7.5 KB, so it could not update at
- * all ("no RAM for the download task"). */
-#define INSTALL_STACK   6656
+ * must be internal RAM (ESP-IDF asserts it). A whole GitHub (HTTPS) download
+ * went 5.0 KB deep on the bench (stack line, Dec 2026). v0.7.3 cut it to
+ * 6.5 KB because the 12-stat unit had no free block of 8 KB; with the static
+ * data in PSRAM (issue #55) the largest block is about 70 KB, so it has its
+ * 3 KB of margin back. */
+#define INSTALL_STACK   8192
 #define TIMEOUT_MS      15000
 /* The download redirects to a signed URL of several hundred bytes, which
  * must fit in the client's header and request buffers. */
@@ -318,6 +319,7 @@ static void do_install(void)
         return;
     }
     weblog_printf("HMBRIDGE-OTA result=OK version=%s restarting\n", nd.version);
+    heap_line("done");                    /* int_min: the whole download's low point */
     stack_line("install", INSTALL_STACK); /* the whole download's depth */
     lock();
     s_st.state = OTA_RESTARTING;
