@@ -84,17 +84,32 @@ static int cmd_wifi(int argc, char **argv)
     const char *sub = argc > 1 ? argv[1] : "status";
     if (strcmp(sub, "join") == 0 && argc >= 3) {
         esp_err_t err = net_join(argv[2], argc > 3 ? argv[3] : "");
-        printf(err == ESP_OK ? "Joining '%s' (saved for next boot)...\n" : "Failed: %s\n",
-               err == ESP_OK ? argv[2] : esp_err_to_name(err));
+        if (err == ESP_OK) {
+            printf("Joining '%s'... 'wifi' shows how it went. If it fails, the bridge goes back to the "
+                   "network before.\n", argv[2]);
+        } else {
+            printf("Failed: %s\n", esp_err_to_name(err));
+        }
         return err != ESP_OK;
     }
     if (strcmp(sub, "forget") == 0) {
-        net_forget();
-        printf("Wi-Fi forgotten.\n");
-        return 0;
+        esp_err_t err = net_forget();
+        printf("%s%s\n", err == ESP_OK ? "Forgetting Wi-Fi." : "Failed: ", err == ESP_OK ? "" : esp_err_to_name(err));
+        return err != ESP_OK;
     }
     net_status_t ns;
     net_status(&ns);
+    if (ns.joining) {
+        printf("Joining '%s'...\n", ns.target);
+    } else if (ns.fail != NET_FAIL_NONE) {
+        static const char *const why[NET_FAIL_COUNT] = {
+            [NET_FAIL_TIMEOUT] = "timed out",         [NET_FAIL_PASSWORD] = "wrong password",
+            [NET_FAIL_NOT_FOUND] = "not found",       [NET_FAIL_SECURITY] = "different security",
+            [NET_FAIL_NO_IP] = "no address from the router",
+            [NET_FAIL_BUSY] = "a Matter controller is setting up the bridge",
+        };
+        printf("Could not join '%s': %s\n", ns.fail_ssid, why[ns.fail]);
+    }
     if (!ns.configured) {
         printf("Wi-Fi not set up. wifi join <ssid> <password>  (quote a name with spaces)\n");
     } else {
@@ -188,6 +203,8 @@ static int cmd_screen(int argc, char **argv)
         ui_show_system();
     } else if (strcmp(sub, "matter") == 0) {
         ui_show_matter();
+    } else if (strcmp(sub, "wifi") == 0) {
+        ui_show_wifi();
     } else {
         ui_show_dash();
     }
@@ -208,8 +225,8 @@ void ui_register_commands(void)
         { .command = "display", .help = "Display: status (default), timeout <s>, backlight on|off, restart",
           .hint = "[status|timeout|backlight|restart]", .func = cmd_display },
         { .command = "screen", .help = "Show a screen: dash, zone|history|schedule|timer|hotwater|rename <addr>, "
-                                       "settings, zones, diag, system, matter",
-          .hint = "[dash|zone|history|schedule|timer|hotwater|rename|settings|zones|diag|system|matter]",
+                                       "settings, zones, diag, system, matter, wifi",
+          .hint = "[dash|zone|history|schedule|timer|hotwater|rename|settings|zones|diag|system|matter|wifi]",
           .func = cmd_screen },
     };
     for (size_t i = 0; i < sizeof cmds / sizeof cmds[0]; i++) {

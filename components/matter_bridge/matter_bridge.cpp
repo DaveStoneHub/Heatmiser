@@ -46,6 +46,7 @@
 #include <lib/support/logging/CHIPLogging.h>
 #include <credentials/FabricTable.h>
 #include <platform/CHIPDeviceLayer.h>
+#include <platform/ESP32/NetworkCommissioningDriver.h>
 
 #include "matter_map.h"
 #include "weblog.h"
@@ -766,6 +767,61 @@ extern "C" esp_err_t matter_bridge_remove_fabric(uint8_t index)
     }
     ESP_LOGI(TAG, "fabric %u removed", index);
     return ESP_OK;
+}
+
+extern "C" bool matter_bridge_wifi_hold(bool on)
+{
+    if (!s_running) {
+        return true;
+    }
+    using CM = chip::DeviceLayer::ConnectivityManager;
+    lock::ScopedChipStackLock lk(portMAX_DELAY);
+    if (on && chip::Server::GetInstance().GetFailSafeContext().IsFailSafeArmed()) {
+        ESP_LOGW(TAG, "a controller is setting up the bridge; Wi-Fi left to it");
+        return false;
+    }
+    /* Going back to Enabled also makes Matter look at the station again. */
+    CHIP_ERROR ce = chip::DeviceLayer::ConnectivityMgr().SetWiFiStationMode(
+        on ? CM::kWiFiStationMode_ApplicationControlled : CM::kWiFiStationMode_Enabled);
+    if (ce != CHIP_NO_ERROR) {
+        ESP_LOGW(TAG, "Wi-Fi %s: %" CHIP_ERROR_FORMAT, on ? "hold" : "release", ce.Format());
+    }
+    return ce == CHIP_NO_ERROR;
+}
+
+extern "C" void matter_bridge_wifi_saved(const char *ssid, const char *password)
+{
+    if (!s_running) {
+        return;
+    }
+    namespace NC = chip::DeviceLayer::NetworkCommissioning;
+    lock::ScopedChipStackLock lk(portMAX_DELAY);
+    /* The driver keeps its own copy of the one network it allows, read at
+     * boot. This only updates that copy; the station is not touched. */
+    auto &drv = NC::ESPWiFiDriver::GetInstance();
+    char text[1];
+    chip::MutableCharSpan debug(text);
+    uint8_t index = 0;
+    NC::Network cur;
+    NC::NetworkIterator *it = drv.GetNetworks();
+    const bool have = it && it->Next(cur);
+    if (it) {
+        it->Release();
+    }
+    NC::Status st = NC::Status::kSuccess;
+    if (have) {
+        st = drv.RemoveNetwork(chip::ByteSpan(cur.networkID, cur.networkIDLen), debug, index);
+    }
+    if (st == NC::Status::kSuccess && ssid[0]) {
+        debug = chip::MutableCharSpan(text);
+        st = drv.AddOrUpdateNetwork(chip::ByteSpan((const uint8_t *)ssid, strlen(ssid)),
+                                    chip::ByteSpan((const uint8_t *)password, strlen(password)), debug, index);
+    }
+    CHIP_ERROR ce = drv.CommitConfiguration();
+    if (st != NC::Status::kSuccess || ce != CHIP_NO_ERROR) {
+        ESP_LOGW(TAG, "Matter not told of the new network (status %u, %" CHIP_ERROR_FORMAT ")", (unsigned)st,
+                 ce.Format());
+    }
 }
 
 extern "C" uint16_t matter_bridge_endpoint(uint8_t addr)

@@ -50,6 +50,8 @@ typedef enum {
     UI_SCREEN_SYSTEM,
     UI_SCREEN_MATTER,
     UI_SCREEN_HISTORY,
+    UI_SCREEN_WIFI,
+    UI_SCREEN_WIFI_KEYS,
     UI_SCREEN_COUNT
 } ui_screen_t;
 ui_screen_t ui_screen(void);
@@ -63,6 +65,7 @@ void ui_show_zones(void);
 void ui_show_diag(void);
 void ui_show_system(void);
 void ui_show_matter(void);
+void ui_show_wifi(void);
 /* A zone's room temperature history: 24 hours, 7 days or 30 days. */
 void ui_show_history(uint8_t addr);
 
@@ -130,6 +133,59 @@ bool ui_platform_ota_install(void);
 
 /* Factory reset confirmed on the screen: forget everything and restart. */
 void ui_platform_factory_reset(void);
+
+/* Wi-Fi, for the Wi-Fi screen. */
+#define UI_WIFI_APS 20
+typedef enum {
+    UI_WIFI_NONE = 0,            /* no network saved */
+    UI_WIFI_JOINING,             /* trying ssid, picked on the screen */
+    UI_WIFI_CONNECTING,          /* getting back on the saved network */
+    UI_WIFI_CONNECTED,
+    UI_WIFI_FAILED,              /* the last join, to ssid, failed */
+} ui_wifi_state_t;
+typedef enum {
+    UI_WIFI_FAIL_TIMEOUT = 0,
+    UI_WIFI_FAIL_PASSWORD,
+    UI_WIFI_FAIL_NOT_FOUND,
+    UI_WIFI_FAIL_SECURITY,
+    UI_WIFI_FAIL_NO_IP,
+    UI_WIFI_FAIL_BUSY,           /* a Matter controller is setting up the bridge */
+} ui_wifi_fail_t;
+typedef enum {
+    UI_WIFI_SCAN_IDLE = 0,
+    UI_WIFI_SCAN_RUNNING,
+    UI_WIFI_SCAN_DONE,
+    UI_WIFI_SCAN_FAILED,
+} ui_wifi_scan_t;
+typedef struct {
+    char ssid[33];
+    int  rssi;
+    bool secured;
+} ui_wifi_ap_t;
+typedef struct {
+    ui_wifi_state_t state;
+    ui_wifi_fail_t  fail;        /* when state is UI_WIFI_FAILED */
+    char     ssid[33];           /* the network state is about */
+    char     saved[33];          /* the network in use or gone back to, "" if none */
+    bool     up;                 /* connected to saved */
+    char     ip[16];
+    int      rssi;
+    unsigned disconnects;
+    ui_wifi_scan_t scan;
+    int      ap_count;           /* strongest first, one entry per name */
+    ui_wifi_ap_t ap[UI_WIFI_APS];
+} ui_wifi_info_t;
+void ui_platform_wifi_info(ui_wifi_info_t *out);
+/* These start the work and return; wifi_info shows how it goes. False if
+ * Wi-Fi is busy with something else. A join that fails goes back to the saved
+ * network. */
+bool ui_platform_wifi_scan(void);
+bool ui_platform_wifi_join(const char *ssid, const char *password);
+bool ui_platform_wifi_forget(void);
+void ui_platform_wifi_cancel(void);
+/* Drop the last failure, or the scan's list. */
+void ui_platform_wifi_clear_fail(void);
+void ui_platform_wifi_clear_scan(void);
 
 /* Matter, for the Matter screen. */
 #define UI_MATTER_FABRICS 5

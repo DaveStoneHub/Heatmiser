@@ -110,7 +110,8 @@ void app_main(void)
     if (matter_bridge_start() != ESP_OK) {
         ESP_LOGE(TAG, "Matter failed to start; running as a local controller");
     }
-    if (net_attach() != ESP_OK && net_init() != ESP_OK) {
+    static const net_owner_t owner = { matter_bridge_wifi_hold, matter_bridge_wifi_saved };
+    if (net_attach(&owner) != ESP_OK && net_init() != ESP_OK) {
         ESP_LOGE(TAG, "Wi-Fi failed to start");
     }
 

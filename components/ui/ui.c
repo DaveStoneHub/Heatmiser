@@ -12,7 +12,8 @@ static const ui_screen_ops_t *const s_ops[UI_SCREEN_COUNT] = {
     [UI_SCREEN_RENAME] = &ui_rename_ops,     [UI_SCREEN_SETTINGS] = &ui_settings_ops,
     [UI_SCREEN_ZONES] = &ui_zones_ops,       [UI_SCREEN_DIAG] = &ui_diag_ops,
     [UI_SCREEN_SYSTEM] = &ui_system_ops,     [UI_SCREEN_MATTER] = &ui_matter_ops,
-    [UI_SCREEN_HISTORY] = &ui_hist_ops,
+    [UI_SCREEN_HISTORY] = &ui_hist_ops,     [UI_SCREEN_WIFI] = &ui_wifi_ops,
+    [UI_SCREEN_WIFI_KEYS] = &ui_wifi_keys_ops,
 };
 static lv_obj_t *s_scr[UI_SCREEN_COUNT];
 static ui_screen_t s_screen = UI_SCREEN_DASH;
@@ -282,6 +283,40 @@ void ui_enable(lv_obj_t *o, bool on)
     } else {
         lv_obj_add_state(o, LV_STATE_DISABLED);
     }
+}
+
+void ui_hide(lv_obj_t *o, bool hide)
+{
+    if (hide) {
+        lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+lv_obj_t *ui_keyboard(lv_obj_t *parent, lv_event_cb_t cb)
+{
+    lv_obj_t *k = lv_buttonmatrix_create(parent);
+    lv_obj_set_size(k, LV_PCT(100), 3 * TOUCH_MIN + 2 * 8);
+    lv_obj_set_style_bg_opa(k, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(k, 0, 0);
+    lv_obj_set_style_pad_all(k, 0, 0);
+    lv_obj_set_style_pad_gap(k, 8, 0);
+    lv_obj_set_style_radius(k, 0, 0);
+    lv_obj_set_style_bg_color(k, C_TILE, LV_PART_ITEMS);
+    lv_obj_set_style_bg_opa(k, LV_OPA_COVER, LV_PART_ITEMS);
+    lv_obj_set_style_border_color(k, C_BORDER, LV_PART_ITEMS);
+    lv_obj_set_style_border_width(k, 1, LV_PART_ITEMS);
+    lv_obj_set_style_radius(k, RADIUS, LV_PART_ITEMS);
+    lv_obj_set_style_shadow_width(k, 0, LV_PART_ITEMS);
+    lv_obj_set_style_text_font(k, F_TITLE, LV_PART_ITEMS);
+    lv_obj_set_style_text_color(k, C_TEXT, LV_PART_ITEMS);
+    lv_obj_set_style_bg_color(k, C_PRESSED, LV_PART_ITEMS | LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(k, C_TINT_BG, LV_PART_ITEMS | LV_STATE_CHECKED);
+    lv_obj_set_style_border_color(k, C_ACCENT, LV_PART_ITEMS | LV_STATE_CHECKED);
+    lv_obj_set_style_text_color(k, C_ACCENT, LV_PART_ITEMS | LV_STATE_CHECKED);
+    lv_obj_add_event_cb(k, cb, LV_EVENT_VALUE_CHANGED, NULL);
+    return k;
 }
 
 static void dashed_draw(lv_event_t *e)
@@ -811,6 +846,27 @@ void ui_show_system(void)
 void ui_show_matter(void)
 {
     show(UI_SCREEN_MATTER);
+}
+
+static void show_wifi(void)
+{
+    ui_wifi_open();
+    show(UI_SCREEN_WIFI);
+}
+
+void ui_show_wifi(void)
+{
+    ui_with_pin(show_wifi);
+}
+
+void ui_wifi_back(void)
+{
+    show(UI_SCREEN_WIFI);
+}
+
+void ui_wifi_keys_show(void)
+{
+    show(UI_SCREEN_WIFI_KEYS);
 }
 
 static void refresh_timer(lv_timer_t *t)

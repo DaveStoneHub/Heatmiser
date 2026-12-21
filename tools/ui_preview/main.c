@@ -23,12 +23,54 @@ static const char *s_out = ".";
 
 /* ---- platform hooks ---- */
 
+static ui_wifi_info_t s_w = { .state = UI_WIFI_CONNECTED, .ssid = "HomeNet", .saved = "HomeNet",
+                              .up = true, .ip = "192.168.1.40", .rssi = -58,
+                              .disconnects = 2 };
+static const ui_wifi_ap_t s_aps[] = {
+    { "HomeNet", -58, true },         { "HomeNet-Garage", -64, true }, { "BT-7XK2QF", -70, true },
+    { "Cafe Guest", -73, false },     { "SKY9F41C", -79, true },       { "DIRECT-4B-HP ENVY 6000", -83, true },
+    { "VM0381726", -86, true },
+};
+void ui_platform_wifi_info(ui_wifi_info_t *o) { *o = s_w; }
+bool ui_platform_wifi_scan(void) { s_w.scan = UI_WIFI_SCAN_RUNNING; return true; }
+bool ui_platform_wifi_join(const char *ssid, const char *pw)
+{
+    printf("join '%s' with '%s'\n", ssid, pw);
+    snprintf(s_w.ssid, sizeof s_w.ssid, "%s", ssid);
+    s_w.state = UI_WIFI_JOINING;
+    s_w.up = false;
+    return true;
+}
+static void wifi_home(bool on)
+{
+    s_w.state = on ? UI_WIFI_CONNECTED : UI_WIFI_NONE;
+    s_w.up = on;
+    snprintf(s_w.ssid, sizeof s_w.ssid, on ? "HomeNet" : "");
+    snprintf(s_w.saved, sizeof s_w.saved, on ? "HomeNet" : "");
+}
+static void wifi_fail(ui_wifi_fail_t f, const char *ssid)
+{
+    s_w.state = UI_WIFI_FAILED;
+    s_w.fail = f;
+    snprintf(s_w.ssid, sizeof s_w.ssid, "%s", ssid);
+}
+bool ui_platform_wifi_forget(void) { wifi_home(false); return true; }
+void ui_platform_wifi_cancel(void) { wifi_home(false); }
+void ui_platform_wifi_clear_fail(void) { }
+void ui_platform_wifi_clear_scan(void) { s_w.scan = UI_WIFI_SCAN_IDLE; s_w.ap_count = 0; }
+static void scan_done(int n)
+{
+    s_w.scan = UI_WIFI_SCAN_DONE;
+    s_w.ap_count = n;
+    memcpy(s_w.ap, s_aps, (size_t)n * sizeof s_aps[0]);
+}
+
 void ui_platform_sys_info(ui_sys_info_t *o)
 {
     memset(o, 0, sizeof *o);
-    o->wifi_configured = true;
-    o->wifi_up = true;
-    snprintf(o->ssid, sizeof o->ssid, "HomeNet");
+    o->wifi_configured = s_w.state != UI_WIFI_NONE;
+    o->wifi_up = s_w.state == UI_WIFI_CONNECTED;
+    snprintf(o->ssid, sizeof o->ssid, "%s", s_w.ssid);
     snprintf(o->ip, sizeof o->ip, "192.168.1.40");
     o->rssi = -58;
     o->time_set = true;
@@ -326,6 +368,77 @@ int main(int argc, char **argv)
     ui_show_matter();
     shot("26-matter-paired");
 
+    /* Wi-Fi: first set-up, then a change of network. */
+    ui_platform_wifi_forget();
+    ui_show_settings();
+    run(1200);
+    shot("30-settings-wifi-not-set-up");
+    tap(700, 26);                  /* Set up Wi-Fi */
+    run(500);
+    shot("31-wifi-scanning");
+    scan_done(0);
+    run(1200);
+    shot("32-wifi-none-found");
+    scan_done(7);
+    run(1200);
+    shot("33-wifi-networks");
+    tap(500, 110);                 /* HomeNet */
+    const int word[][2] = { { 320, 334 }, { 674, 190 }, { 752, 190 }, { 752, 190 }, { 203, 190 }, { 281, 190 } };
+    for (int i = 0; i < 6; i++) { tap(word[i][0], word[i][1]); }
+    shot("34-wifi-password");
+    tap(66, 406);                  /* 123 */
+    tap(205, 262); tap(125, 190); tap(674, 190); tap(596, 262);
+    tap(720, 88);                  /* Show */
+    tap(66, 334);                  /* the other symbols */
+    shot("35-wifi-password-shown");
+    tap(720, 406);                 /* Join */
+    run(300);
+    shot("36-wifi-connecting");
+    wifi_fail(UI_WIFI_FAIL_PASSWORD, "HomeNet");
+    run(1200);
+    shot("37-wifi-wrong-password");
+    tap(100, 420);                 /* Try again: what was typed is still there */
+    tap(720, 88);                  /* Show */
+    shot("37b-wifi-try-again");
+    tap(600, 406);                 /* Cancel */
+    wifi_fail(UI_WIFI_FAIL_NOT_FOUND, "Attic");
+    run(1200);
+    shot("38-wifi-not-found");
+    wifi_fail(UI_WIFI_FAIL_TIMEOUT, "HomeNet");
+    run(1200);
+    shot("39-wifi-timed-out");
+    wifi_home(true);
+    run(1200);
+    shot("40-wifi-connected");
+    tap(500, 182);                 /* HomeNet-Garage */
+    shot("40b-wifi-change-network");
+    tap(600, 406);                 /* Cancel */
+    wifi_fail(UI_WIFI_FAIL_PASSWORD, "HomeNet-Garage"); /* and back on HomeNet */
+    run(1200);
+    shot("40c-wifi-change-failed");
+    wifi_home(true);
+    run(1200);
+    tap(160, 435);                 /* Forget network */
+    shot("41-wifi-forget");
+    tap(20, 470);
+    s_w.state = UI_WIFI_CONNECTING; /* the router went away */
+    s_w.up = false;
+    run(1200);
+    shot("41b-wifi-reconnecting");
+    wifi_home(true);
+    ui_show_wifi();
+    shot("42-wifi-opened-connected");
+    tap(680, 435);                 /* Other network */
+    tap(66, 334);                  /* shift: one capital */
+    tap(47, 262);                  /* A, then ttic */
+    tap(360, 190); tap(360, 190); tap(596, 190); tap(320, 334);
+    shot("43-wifi-other-name");
+    tap(720, 406);                 /* Next */
+    tap(66, 334); tap(66, 334);    /* shift twice: caps lock */
+    tap(47, 190); tap(125, 190);
+    shot("43b-wifi-other-password");
+    ui_show_settings();
+    shot("44-settings-wifi-connected");
     /* The settings PIN. */
     ui_platform_pin_save("1234");
     ui_show_dash();

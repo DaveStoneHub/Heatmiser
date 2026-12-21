@@ -626,6 +626,7 @@ int main(void)
     test_ota_all();
     test_weblog_all();
     test_hist_all();
+    test_net_all();
 
     printf("host tests: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

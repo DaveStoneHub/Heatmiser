@@ -143,7 +143,7 @@ needs from Wi-Fi, OTA, Matter and NVS, which lets the same UI code run in the
 desktop preview (`tools/ui_preview`).
 
 **Network, time and updates.** Matter owns the Wi-Fi driver once it runs;
-`net` attaches to it for status, SNTP and the timezone (UK by default), and
+`net` attaches to it for status, SNTP, the timezone (UK by default) and network changes from the screen, and
 falls back to its own station mode if Matter does not start. `ota` checks
 the latest release on GitHub's releases API (or takes a LAN URL from `tools/ota_serve.py`),
 downloads into the other 4 MB slot and restarts. The new firmware is on trial
@@ -185,6 +185,7 @@ console and judges the week-long gate from those lines.
 | `health` | `main/health.c` | esp_timer | Hourly health line |
 | `ota_verify` | `ota` | esp_timer | Trial of a new firmware |
 | `wifi_retry` | `net` | esp_timer | Wi-Fi reconnect back-off |
+| `net_op` | `net` | 4, only while it runs | One Wi-Fi join, forget or scan. Holds Matter's own reconnecting off meanwhile, and puts the old network back if a join fails |
 
 ### Where the build differs from the design doc
 

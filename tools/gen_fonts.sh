@@ -63,7 +63,7 @@ conv hm_mr700_17 17 "$MR700" "$TEXT" hm_icon_22
 conv hm_mr700_22 22 "$MR700" "$TEXT" hm_icon_22
 
 conv hm_bc600_20 20 "$BC600" "$TEXT"
-conv hm_bc600_30 30 "$BC600" "$TEXT"
+conv hm_bc600_30 30 "$BC600" "$TEXT,0x2022"
 conv hm_bc600_44 44 "$BC600" "$TEXT"
 conv hm_bc500_58 58 "$BC500" "$NUM,0x45"
 conv hm_bc600_112 112 "$BC600" "$NUM"

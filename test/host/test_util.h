@@ -24,3 +24,4 @@ void test_matter_all(void);
 void test_ota_all(void);
 void test_weblog_all(void);
 void test_hist_all(void);
+void test_net_all(void);
