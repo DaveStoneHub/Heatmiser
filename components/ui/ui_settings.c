@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* Settings: six setting tiles (timezone, units, poll interval, master
- * address, display timeout, PIN), the other screens, actions for every zone
- * (sync clocks, holiday, frost temperature) and the accent colour. Clear
- * history and factory reset are on the System screen. */
+/* Settings: Wi-Fi in the header, six setting tiles (timezone, units, poll
+ * interval, master address, display timeout, PIN), the other screens, actions
+ * for every zone (sync clocks, holiday, frost temperature) and the accent
+ * colour. Clear history and factory reset are on the System screen. */
 #include <stdio.h>
 #include <string.h>
 
@@ -77,14 +77,21 @@ static void show_wifi(void)
 {
     ui_sys_info_t si;
     ui_platform_sys_info(&si);
+    lv_obj_t *l = ui_btn_label(s_wifi);
     if (!si.wifi_configured) {
-        lv_label_set_text(s_wifi, HM_ICON_WIFI_OFF "  Wi-Fi not set up");
+        lv_label_set_text(l, HM_ICON_WIFI_OFF "  Set up Wi-Fi  " HM_ICON_NEXT);
     } else if (si.wifi_up) {
-        lv_label_set_text_fmt(s_wifi, HM_ICON_WIFI "  Wi-Fi connected  %s", si.ip);
+        lv_label_set_text_fmt(l, HM_ICON_WIFI "  Wi-Fi connected  %s  " HM_ICON_NEXT, si.ip);
     } else {
-        lv_label_set_text_fmt(s_wifi, HM_ICON_WIFI_OFF "  Connecting to %s" ELLIPSIS, si.ssid);
+        lv_label_set_text_fmt(l, HM_ICON_WIFI_OFF "  Connecting to %s" ELLIPSIS "  " HM_ICON_NEXT, si.ssid);
     }
     lv_obj_set_style_text_color(s_wifi, si.wifi_up ? C_MUTED : C_FAULT, 0);
+}
+
+static void wifi_event(lv_event_t *e)
+{
+    (void)e;
+    ui_show_wifi();
 }
 
 /* ---- the six tiles ------------------------------------------------------------------- */
@@ -393,7 +400,9 @@ static lv_obj_t *settings_create(void)
 {
     s_scr = ui_screen_new();
     ui_hdr_t h = ui_header(s_scr, "Settings", back_event);
-    s_wifi = ui_label(h.right, F_LABEL, C_MUTED, "");
+    s_wifi = ui_btn(h.right, "", wifi_event, NULL);
+    lv_obj_set_height(s_wifi, 44);
+    lv_obj_set_ext_click_area(s_wifi, 4);
 
     lv_obj_t *body = ui_body(s_scr);
     lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);

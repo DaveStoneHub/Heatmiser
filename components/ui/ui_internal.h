@@ -154,6 +154,9 @@ lv_obj_t *ui_btn_label(lv_obj_t *b);
 /* 64 x 44 header button with one icon. */
 lv_obj_t *ui_icon_btn(lv_obj_t *parent, const char *icon, lv_event_cb_t cb, void *user);
 void ui_enable(lv_obj_t *o, bool on);
+void ui_hide(lv_obj_t *o, bool hide);
+/* An on-screen keyboard: a styled button matrix, three rows of keys. */
+lv_obj_t *ui_keyboard(lv_obj_t *parent, lv_event_cb_t cb);
 /* Dashed outline (LVGL borders are solid). */
 void ui_dashed(lv_obj_t *o, bool on, lv_color_t c);
 
@@ -201,7 +204,8 @@ typedef struct {
 } ui_screen_ops_t;
 
 extern const ui_screen_ops_t ui_dash_ops, ui_zone_ops, ui_sched_ops, ui_hw_ops, ui_rename_ops,
-    ui_settings_ops, ui_zones_ops, ui_diag_ops, ui_system_ops, ui_matter_ops, ui_hist_ops;
+    ui_settings_ops, ui_zones_ops, ui_diag_ops, ui_system_ops, ui_matter_ops, ui_hist_ops,
+    ui_wifi_ops, ui_wifi_keys_ops;
 
 /* The zone the zone, history, schedule, hot water or rename screen is showing. */
 extern uint8_t ui_cur_addr;
@@ -220,6 +224,11 @@ bool ui_pin_unlocked(void);
 void ui_pin_lock(void);
 /* The settings tile: set a PIN, or change it or turn it off. */
 void ui_pin_setup(void (*changed)(void));
+
+/* The Wi-Fi screens (ui_wifi.c), without asking for the PIN or starting over. */
+void ui_wifi_open(void);
+void ui_wifi_back(void);
+void ui_wifi_keys_show(void);
 
 /* Identify: toggle a stat's key lock so its padlock blinks. */
 void ui_identify(uint8_t addr);

@@ -108,6 +108,86 @@ void ui_platform_factory_reset(void)
     esp_restart();
 }
 
+void ui_platform_wifi_info(ui_wifi_info_t *o)
+{
+    memset(o, 0, sizeof *o);
+    net_status_t ns;
+    net_status(&ns);
+    if (ns.configured) {
+        snprintf(o->saved, sizeof o->saved, "%s", ns.ssid);
+    }
+    o->up = ns.up && ns.configured && !ns.joining;
+    snprintf(o->ip, sizeof o->ip, "%s", ns.ip);
+    o->rssi = ns.rssi;
+    o->disconnects = ns.disconnects;
+    const char *ssid = o->saved;
+    if (ns.joining) {
+        o->state = UI_WIFI_JOINING;
+        ssid = ns.target;
+        o->saved[0] = 0; /* the driver has the new network now */
+    } else if (ns.fail != NET_FAIL_NONE) {
+        o->state = UI_WIFI_FAILED;
+        ssid = ns.fail_ssid;
+        switch (ns.fail) {
+        case NET_FAIL_PASSWORD:  o->fail = UI_WIFI_FAIL_PASSWORD; break;
+        case NET_FAIL_NOT_FOUND: o->fail = UI_WIFI_FAIL_NOT_FOUND; break;
+        case NET_FAIL_SECURITY:  o->fail = UI_WIFI_FAIL_SECURITY; break;
+        case NET_FAIL_NO_IP:     o->fail = UI_WIFI_FAIL_NO_IP; break;
+        case NET_FAIL_BUSY:      o->fail = UI_WIFI_FAIL_BUSY; break;
+        default:                 o->fail = UI_WIFI_FAIL_TIMEOUT; break;
+        }
+    } else if (ns.configured) {
+        o->state = ns.up ? UI_WIFI_CONNECTED : UI_WIFI_CONNECTING;
+    }
+    snprintf(o->ssid, sizeof o->ssid, "%s", ssid);
+
+    static net_ap_t aps[NET_APS_MAX]; /* the screen's task only */
+    _Static_assert(UI_WIFI_APS == NET_APS_MAX, "the screen shows every network net keeps");
+    size_t n;
+    switch (net_scan_result(aps, &n)) {
+    case NET_SCAN_RUNNING: o->scan = UI_WIFI_SCAN_RUNNING; break;
+    case NET_SCAN_DONE:    o->scan = UI_WIFI_SCAN_DONE; break;
+    case NET_SCAN_FAILED:  o->scan = UI_WIFI_SCAN_FAILED; break;
+    default:               o->scan = UI_WIFI_SCAN_IDLE; break;
+    }
+    o->ap_count = (int)n;
+    for (size_t i = 0; i < n; i++) {
+        strlcpy(o->ap[i].ssid, aps[i].ssid, sizeof o->ap[i].ssid);
+        o->ap[i].rssi = aps[i].rssi;
+        o->ap[i].secured = aps[i].secured;
+    }
+}
+
+bool ui_platform_wifi_scan(void)
+{
+    return net_scan() == ESP_OK;
+}
+
+bool ui_platform_wifi_join(const char *ssid, const char *password)
+{
+    return net_join(ssid, password) == ESP_OK;
+}
+
+bool ui_platform_wifi_forget(void)
+{
+    return net_forget() == ESP_OK;
+}
+
+void ui_platform_wifi_cancel(void)
+{
+    net_join_cancel();
+}
+
+void ui_platform_wifi_clear_fail(void)
+{
+    net_fail_clear();
+}
+
+void ui_platform_wifi_clear_scan(void)
+{
+    net_scan_clear();
+}
+
 void ui_platform_matter_info(ui_matter_info_t *o)
 {
     matter_status_t st;

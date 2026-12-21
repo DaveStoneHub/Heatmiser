@@ -60,6 +60,15 @@ void matter_bridge_status(matter_status_t *out);
 esp_err_t matter_bridge_open_window(uint16_t seconds);
 esp_err_t matter_bridge_remove_fabric(uint8_t index);
 
+/* Keep Matter's hands off the Wi-Fi station while net changes network or
+ * scans, and let it connect again after. False if a controller is setting the
+ * bridge up right now (its fail-safe is armed), as it may be about to send
+ * its own network. Both wait for the Matter stack; not for the screen task. */
+bool matter_bridge_wifi_hold(bool on);
+/* The saved network changed outside Matter ("" = none): tell its network
+ * driver, or it would refuse a network from the next controller. */
+void matter_bridge_wifi_saved(const char *ssid, const char *password);
+
 /* The thermostat endpoint of a zone, 0 if none. */
 uint16_t matter_bridge_endpoint(uint8_t addr);
 /* The hot water endpoint of a PRTHW zone, 0 if none. */

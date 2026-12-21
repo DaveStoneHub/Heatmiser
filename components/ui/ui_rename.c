@@ -221,26 +221,7 @@ static lv_obj_t *rename_create(void)
 
     s_hint = ui_label(body, F_BODY, C_MUTED, "");
 
-    s_keys = lv_buttonmatrix_create(body);
-    lv_obj_set_size(s_keys, LV_PCT(100), 3 * TOUCH_MIN + 2 * 8);
-    lv_obj_set_style_bg_opa(s_keys, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(s_keys, 0, 0);
-    lv_obj_set_style_pad_all(s_keys, 0, 0);
-    lv_obj_set_style_pad_gap(s_keys, 8, 0);
-    lv_obj_set_style_radius(s_keys, 0, 0);
-    lv_obj_set_style_bg_color(s_keys, C_TILE, LV_PART_ITEMS);
-    lv_obj_set_style_bg_opa(s_keys, LV_OPA_COVER, LV_PART_ITEMS);
-    lv_obj_set_style_border_color(s_keys, C_BORDER, LV_PART_ITEMS);
-    lv_obj_set_style_border_width(s_keys, 1, LV_PART_ITEMS);
-    lv_obj_set_style_radius(s_keys, RADIUS, LV_PART_ITEMS);
-    lv_obj_set_style_shadow_width(s_keys, 0, LV_PART_ITEMS);
-    lv_obj_set_style_text_font(s_keys, F_TITLE, LV_PART_ITEMS);
-    lv_obj_set_style_text_color(s_keys, C_TEXT, LV_PART_ITEMS);
-    lv_obj_set_style_bg_color(s_keys, C_PRESSED, LV_PART_ITEMS | LV_STATE_PRESSED);
-    lv_obj_set_style_bg_color(s_keys, C_TINT_BG, LV_PART_ITEMS | LV_STATE_CHECKED);
-    lv_obj_set_style_border_color(s_keys, C_ACCENT, LV_PART_ITEMS | LV_STATE_CHECKED);
-    lv_obj_set_style_text_color(s_keys, C_ACCENT, LV_PART_ITEMS | LV_STATE_CHECKED);
-    lv_obj_add_event_cb(s_keys, key_event, LV_EVENT_VALUE_CHANGED, NULL);
+    s_keys = ui_keyboard(body, key_event);
 
     lv_obj_t *row = ui_row(body, 8);
     s_layer_btn = ui_btn(row, "123", layer_event, NULL);

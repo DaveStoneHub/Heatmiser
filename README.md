@@ -134,7 +134,9 @@ the history and Matter pairings too):
 esptool --chip esp32s3 -p COM5 -b 460800 write-flash 0x0 heatmiser_bridge_full.bin
 ```
 
-Then join Wi-Fi on the console with `wifi join <ssid> <password>`.
+Then join Wi-Fi on the screen: **Settings**, then the Wi-Fi button at the top
+right. (Or on the console with `wifi join <ssid> <password>`.) If joining a
+new network fails, the bridge goes back to the one it was on.
 To try a build before releasing it, run `python tools/ota_serve.py` on the
 PC and `ota install http://<pc>:8070/heatmiser_bridge.bin` on the bridge.
 
