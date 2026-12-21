@@ -59,7 +59,7 @@ static zh_stat_t *s_z[N_STATS];
 static uint32_t   s_last_save[N_STATS];     /* UTC */
 static bool       s_wall;                   /* slots are UTC */
 static bool       s_mounted;
-static uint32_t   s_version;
+static uint32_t   s_version = 1;            /* never 0: the UI keeps 0 for "not drawn" */
 static uint32_t   s_saves, s_save_errors, s_loaded;
 static uint8_t   *s_buf;                    /* one encoded file, PSRAM */
 static zh_stat_t *s_tmp;                    /* one decoded file, PSRAM */

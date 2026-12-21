@@ -101,6 +101,7 @@ static void spark_build(tile_t *t)
     if (!b) {
         return; /* no sparkline; the tile works as before */
     }
+    lv_draw_buf_clear(b, NULL); /* PSRAM comes with noise in it: start transparent */
     t->spark = lv_canvas_create(t->obj);
     lv_canvas_set_draw_buf(t->spark, b);
     lv_obj_add_event_cb(t->spark, spark_delete, LV_EVENT_DELETE, NULL);
