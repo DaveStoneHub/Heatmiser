@@ -17,6 +17,17 @@ static void test_reasons(void)
     CHECK_EQ(net_fail_from_reason(0), NET_FAIL_TIMEOUT);
 }
 
+static void test_timeout(void)
+{
+    /* Seen on the bench: a wrong password, still on an access point at 15 s. */
+    CHECK_EQ(net_fail_at_timeout(false, true, true, NET_FAIL_TIMEOUT), NET_FAIL_PASSWORD);
+    CHECK_EQ(net_fail_at_timeout(true, true, true, NET_FAIL_TIMEOUT), NET_FAIL_NO_IP);
+    CHECK_EQ(net_fail_at_timeout(true, true, false, NET_FAIL_TIMEOUT), NET_FAIL_NO_IP);
+    CHECK_EQ(net_fail_at_timeout(false, true, false, NET_FAIL_TIMEOUT), NET_FAIL_TIMEOUT);
+    CHECK_EQ(net_fail_at_timeout(false, false, true, NET_FAIL_TIMEOUT), NET_FAIL_TIMEOUT);
+    CHECK_EQ(net_fail_at_timeout(false, false, true, NET_FAIL_NOT_FOUND), NET_FAIL_NOT_FOUND);
+}
+
 static void test_scan_list(void)
 {
     net_ap_t l[NET_APS_MAX];
@@ -63,6 +74,7 @@ static void test_scan_list_full(void)
 void test_net_all(void)
 {
     test_reasons();
+    test_timeout();
     test_scan_list();
     test_scan_list_full();
 }

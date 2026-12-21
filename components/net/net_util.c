@@ -22,6 +22,14 @@ net_fail_t net_fail_from_reason(unsigned r)
     }
 }
 
+net_fail_t net_fail_at_timeout(bool linked, bool attached, bool has_password, net_fail_t seen)
+{
+    if (linked) {
+        return NET_FAIL_NO_IP;
+    }
+    return attached && has_password ? NET_FAIL_PASSWORD : seen;
+}
+
 size_t net_ap_add(net_ap_t *list, size_t n, const char *ssid, int8_t rssi, bool secured)
 {
     if (!ssid || !ssid[0]) {

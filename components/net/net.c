@@ -46,6 +46,7 @@ static EventGroupHandle_t s_ev;
 #define EV_DOWN   BIT0
 #define EV_IP     BIT1
 #define EV_CANCEL BIT2
+#define EV_LINK   BIT3  /* connected, before an IP address */
 static volatile unsigned s_reason; /* of the last EV_DOWN */
 
 static char s_tz[64] = NET_TZ_DEFAULT;
@@ -155,7 +156,10 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
             esp_wifi_connect();
         }
         report_idle();
+    } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_CONNECTED) {
+        xEventGroupSetBits(s_ev, EV_LINK);
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        xEventGroupClearBits(s_ev, EV_LINK);
         const wifi_event_sta_disconnected_t *d = data;
         bool was_up = s_up;
         if (s_op != OP_NONE) { /* its task decides what happens next */
@@ -335,7 +339,7 @@ static net_fail_t try_connect(bool *cancelled)
             break;
         }
         if (again) {
-            xEventGroupClearBits(s_ev, EV_DOWN | EV_IP);
+            xEventGroupClearBits(s_ev, EV_DOWN | EV_IP | EV_LINK);
             const esp_err_t err = esp_wifi_connect();
             if (err != ESP_OK) {
                 ESP_LOGW(TAG, "Wi-Fi: connect: %s", esp_err_to_name(err));
@@ -368,7 +372,8 @@ static net_fail_t try_connect(bool *cancelled)
         }
     }
     wifi_ap_record_t ap;
-    return esp_wifi_sta_get_ap_info(&ap) == ESP_OK ? NET_FAIL_NO_IP : why;
+    return net_fail_at_timeout(xEventGroupGetBits(s_ev) & EV_LINK, esp_wifi_sta_get_ap_info(&ap) == ESP_OK,
+                               s_new.sta.password[0] != 0, why);
 }
 
 static void do_join(void)
@@ -641,6 +646,7 @@ esp_err_t net_attach(const net_owner_t *owner)
     s_owner = *owner;
     op_init();
     ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_START, on_event, NULL));
+    ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_CONNECTED, on_event, NULL));
     ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_DISCONNECTED, on_event, NULL));
     ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_event, NULL));
     const esp_timer_create_args_t ta = { .callback = retry_cb, .name = "wifi_retry" };

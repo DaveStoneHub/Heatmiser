@@ -23,6 +23,12 @@ typedef enum {
 
 /* reason is the driver's wifi_err_reason_t. */
 net_fail_t net_fail_from_reason(unsigned reason);
+/* Time ran out. linked: the driver said it was connected, password and all.
+ * attached: it is on an access point. With a wrong password the driver can
+ * work through a network's access points without reporting any failure, so
+ * attached and never linked means the password. seen is the last clear
+ * reason, or NET_FAIL_TIMEOUT. */
+net_fail_t net_fail_at_timeout(bool linked, bool attached, bool has_password, net_fail_t seen);
 
 #define NET_APS_MAX 20
 typedef struct {
