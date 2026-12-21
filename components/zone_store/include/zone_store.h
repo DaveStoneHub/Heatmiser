@@ -195,7 +195,7 @@ bool zone_store_hist_day(uint8_t addr, zh_sample_t *out, size_t n, zone_hist_inf
 bool zone_store_hist_hours(uint8_t addr, zh_hour_t *out, size_t n, zone_hist_info_t *info);
 
 /* Changes whenever any zone closes a 5-minute slot (or history is cleared),
- * so a graph knows to redraw. */
+ * so a graph knows to redraw. Starts at 1, so 0 can stand for "not drawn". */
 uint32_t zone_store_hist_version(void);
 
 /* Forget one zone's history (0 = every zone), in memory and on flash. */
