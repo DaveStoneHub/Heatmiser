@@ -152,7 +152,7 @@ void ui_platform_wifi_info(ui_wifi_info_t *o)
     }
     o->ap_count = (int)n;
     for (size_t i = 0; i < n; i++) {
-        snprintf(o->ap[i].ssid, sizeof o->ap[i].ssid, "%s", aps[i].ssid);
+        strlcpy(o->ap[i].ssid, aps[i].ssid, sizeof o->ap[i].ssid);
         o->ap[i].rssi = aps[i].rssi;
         o->ap[i].secured = aps[i].secured;
     }
